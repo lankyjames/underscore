@@ -8,6 +8,7 @@
 
     <!-- Backups off: the client identifier and encrypted token must stay on this device. -->
     <application
+        android:name=".AmbienceApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"

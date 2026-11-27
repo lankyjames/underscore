@@ -49,7 +49,17 @@ class AppStore(context: Context) {
 
     suspend fun selectedServerId(): String? = read(SERVER_ID)
 
-    suspend fun setSelectedServerId(id: String?) = write(SERVER_ID, id)
+    /** Changing server forgets the library choice, since library keys are per server. */
+    suspend fun setSelectedServerId(id: String?) {
+        dataStore.edit { prefs ->
+            if (prefs[SERVER_ID] != id) prefs.remove(LIBRARY_KEY)
+            if (id == null) prefs.remove(SERVER_ID) else prefs[SERVER_ID] = id
+        }
+    }
+
+    suspend fun selectedLibraryKey(): String? = read(LIBRARY_KEY)
+
+    suspend fun setSelectedLibraryKey(key: String?) = write(LIBRARY_KEY, key)
 
     private suspend fun read(key: Preferences.Key<String>): String? = dataStore.data.first()[key]
 
@@ -61,6 +71,7 @@ class AppStore(context: Context) {
         val CLIENT_ID = stringPreferencesKey("plex_client_identifier")
         val AUTH_TOKEN = stringPreferencesKey("plex_auth_token_enc")
         val SERVER_ID = stringPreferencesKey("plex_server_id")
+        val LIBRARY_KEY = stringPreferencesKey("plex_library_key")
     }
 }
 

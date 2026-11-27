@@ -36,9 +36,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
-import com.example.ambience.plex.ConnectionKind
 import com.example.ambience.plex.PlexResource
-import com.example.ambience.plex.ServerConnector
 import kotlinx.coroutines.delay
 
 private val PlexAccent = Color(0xFFE5A00D)
@@ -183,42 +181,42 @@ private fun describe(server: PlexResource): String = listOf(
 ).joinToString("  ·  ")
 
 @Composable
-fun HomeScreen(
-    state: UiState.Home,
-    onPlayTest: () -> Unit,
+fun LibraryPickerScreen(
+    state: UiState.PickLibrary,
+    onPick: (String) -> Unit,
     onChangeServer: () -> Unit,
-    onSignOut: () -> Unit,
+    onCancel: () -> Unit,
 ) {
-    val firstButton = remember { FocusRequester() }
-    val c = state.connection
-    val route = when (c.kind) {
-        ConnectionKind.LOCAL -> "Local network"
-        ConnectionKind.REMOTE -> "Over the internet"
-        ConnectionKind.RELAY -> "Through Plex Relay (limited bandwidth)"
-    } + if (c.secure) ", secure (HTTPS)" else ", plain HTTP"
+    BackHandler(enabled = state.canCancel, onBack = onCancel)
+    val firstItem = remember { FocusRequester() }
 
-    Column(Modifier.fillMaxSize().then(ScreenPadding), verticalArrangement = Arrangement.Center) {
-        Text("Connected to ${c.serverName}", style = MaterialTheme.typography.displaySmall)
-        Spacer(Modifier.height(12.dp))
-        Text("$route  ·  ${ServerConnector.hostOf(c.uri)}", style = MaterialTheme.typography.titleLarge)
-        state.userName?.let {
-            Spacer(Modifier.height(8.dp))
-            Text("Signed in to Plex as $it", style = MaterialTheme.typography.bodyLarge)
-        }
+    Column(Modifier.fillMaxSize().then(ScreenPadding)) {
+        Text("Choose a library", style = MaterialTheme.typography.displaySmall)
         Spacer(Modifier.height(8.dp))
-        Text(
-            "Library browsing arrives in the next phase.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = Color.White.copy(alpha = 0.6f),
-        )
-        Spacer(Modifier.height(40.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Button(onClick = onPlayTest, modifier = Modifier.focusRequester(firstButton)) { Text("Play test video") }
-            OutlinedButton(onClick = onChangeServer) { Text("Change server") }
-            OutlinedButton(onClick = onSignOut) { Text("Sign out") }
+        Text("Video libraries on ${state.serverName}", style = MaterialTheme.typography.bodyLarge)
+        state.error?.let {
+            Spacer(Modifier.height(16.dp))
+            Text(it, style = MaterialTheme.typography.titleMedium, color = ErrorText)
         }
+        Spacer(Modifier.height(24.dp))
+        Column(Modifier.width(760.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.libraries.forEachIndexed { index, library ->
+                ListItem(
+                    selected = false,
+                    onClick = { onPick(library.key) },
+                    modifier = if (index == 0) Modifier.focusRequester(firstItem) else Modifier,
+                    headlineContent = { Text(library.title.ifBlank { "Untitled library" }) },
+                    supportingContent = { Text(library.kindLabel) },
+                )
+            }
+        }
+        Spacer(Modifier.height(32.dp))
+        OutlinedButton(
+            onClick = onChangeServer,
+            modifier = if (state.libraries.isEmpty()) Modifier.focusRequester(firstItem) else Modifier,
+        ) { Text("Change server") }
     }
-    LaunchedEffect(Unit) { runCatching { firstButton.requestFocus() } }
+    LaunchedEffect(state.libraries) { runCatching { firstItem.requestFocus() } }
 }
 
 @Composable

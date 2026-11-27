@@ -7,13 +7,17 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ambience.AmbienceApp
 import com.example.ambience.BuildConfig
 import com.example.ambience.data.AppStore
 import com.example.ambience.plex.DeviceKey
+import com.example.ambience.plex.LibrarySection
 import com.example.ambience.plex.PlexApi
 import com.example.ambience.plex.PlexClientInfo
 import com.example.ambience.plex.PlexHttpException
+import com.example.ambience.plex.PlexMetadata
 import com.example.ambience.plex.PlexResource
+import com.example.ambience.plex.PmsApi
 import com.example.ambience.plex.ServerConnection
 import com.example.ambience.plex.ServerConnector
 import com.example.ambience.plex.deviceClaims
@@ -27,10 +31,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.IOException
 import java.time.Instant
-import java.util.concurrent.TimeUnit
 
 sealed interface UiState {
     data class Loading(val message: String) : UiState
@@ -51,21 +54,55 @@ sealed interface UiState {
         val canCancel: Boolean = false,
     ) : UiState
 
-    data class Home(val userName: String?, val connection: ServerConnection) : UiState
+    data class PickLibrary(
+        val serverName: String,
+        val libraries: List<LibrarySection>,
+        val error: String? = null,
+        val canCancel: Boolean = false,
+    ) : UiState
+
+    data class Library(
+        val serverName: String,
+        val userName: String?,
+        val section: LibrarySection,
+        val thumbs: Thumbnails,
+        val items: List<PlexMetadata> = emptyList(),
+        val totalSize: Int? = null,
+        val loading: Boolean = true,
+        val error: String? = null,
+        /** Short-lived message after selecting an item; [bannerId] changes each time. */
+        val banner: String? = null,
+        val bannerId: Int = 0,
+    ) : UiState
 }
 
 /**
- * Sign-in and server selection. One flow runs at a time in [flowJob]; user actions replace it.
- * Tokens are never logged: only their type and expiry.
+ * Builds photo-transcoder URLs for one server. The token is sent as a header by the image
+ * loader and the cache key excludes it, so it never ends up in a URL or on disk.
+ */
+data class Thumbnails(val serverUri: String, val serverId: String, val token: String) {
+    fun url(thumbPath: String, width: Int, height: Int): String =
+        "$serverUri/photo/:/transcode".toHttpUrl().newBuilder()
+            .addQueryParameter("url", thumbPath)
+            .addQueryParameter("width", width.toString())
+            .addQueryParameter("height", height.toString())
+            .addQueryParameter("minSize", "1")
+            .addQueryParameter("upscale", "1")
+            .build()
+            .toString()
+
+    fun cacheKey(thumbPath: String, width: Int, height: Int) = "plex:$serverId:$thumbPath:${width}x$height"
+}
+
+/**
+ * Sign-in, server and library selection, and the library grid. One flow runs at a time in
+ * [flowJob]; user actions replace it. Tokens are never logged: only their type and expiry.
  */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val store = AppStore(app)
     private val deviceKey = DeviceKey()
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build()
+    private val http = (app as AmbienceApp).http
 
     private val _state = MutableStateFlow<UiState>(UiState.Loading("Starting…"))
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -74,6 +111,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private lateinit var clientId: String
     private lateinit var api: PlexApi
     private lateinit var connector: ServerConnector
+    private lateinit var clientInfo: PlexClientInfo
 
     private var flowJob: Job? = null
     private var signInPaused = false
@@ -81,12 +119,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var userName: String? = null
     private var servers: List<PlexResource> = emptyList()
     private var current: ServerConnection? = null
+    private var pms: PmsApi? = null
+    private var libraries: List<LibrarySection> = emptyList()
+    /** The grid as it was when a picker opened, so Back can return to it. */
+    private var lastLibrary: UiState.Library? = null
 
     init {
         // Setup runs outside flowJob so a user action can never cancel it half-way.
         viewModelScope.launch {
             clientId = store.clientIdentifier()
             val info = PlexClientInfo(clientId, BuildConfig.VERSION_NAME)
+            clientInfo = info
             api = PlexApi(http, info)
             connector = ServerConnector(http, info)
             ready.complete(Unit)
@@ -108,22 +151,72 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (connection == null) {
                 _state.value = picker.copy(connectingId = null, error = unreachableMessage(server))
             } else {
+                if (server.clientIdentifier != current?.serverId) lastLibrary = null
                 store.setSelectedServerId(server.clientIdentifier)
-                goHome(connection)
+                openServer(connection)
             }
         }
     }
 
-    fun changeServer() = runFlow {
-        _state.value = UiState.Loading("Finding your Plex servers…")
-        val token = authToken ?: return@runFlow startup()
-        if (loadServers(token)) showPicker()
+    fun changeServer() {
+        rememberLibraryView()
+        runFlow {
+            _state.value = UiState.Loading("Finding your Plex servers…")
+            val token = authToken ?: return@runFlow startup()
+            if (loadServers(token)) showPicker()
+        }
     }
 
     fun refreshServers() = changeServer()
 
     fun cancelServerPicker() {
-        current?.let { _state.value = UiState.Home(userName, it) }
+        lastLibrary?.let { _state.value = it }
+    }
+
+    fun changeLibrary() {
+        rememberLibraryView()
+        runFlow {
+            val server = pms ?: return@runFlow startup()
+            _state.value = UiState.Loading("Loading libraries from ${server.connection.serverName}…")
+            if (loadLibraries(server)) showLibraryPicker()
+        }
+    }
+
+    fun cancelLibraryPicker() {
+        lastLibrary?.let { _state.value = it }
+    }
+
+    fun pickLibrary(key: String) {
+        val section = libraries.firstOrNull { it.key == key } ?: return
+        runFlow {
+            store.setSelectedLibraryKey(key)
+            openLibrary(section)
+        }
+    }
+
+    /**
+     * Phase 2 stand-in for playback: fetch the item's full metadata and log its key plus
+     * media/part/stream details (codecs, audio channels), then show a one-line summary.
+     */
+    fun inspect(item: PlexMetadata) {
+        val server = pms ?: return
+        viewModelScope.launch {
+            val full = try {
+                server.metadata(item.ratingKey)
+            } catch (e: IOException) {
+                Log.w(TAG, "Fetching metadata for ${item.ratingKey} failed: ${e.message}; logging list data")
+                null
+            } ?: item
+            logItem(full)
+            val media = full.media.firstOrNull()
+            val summary = listOfNotNull(
+                media?.videoCodec?.let { codec -> listOfNotNull(codec, media.videoResolution?.let { "${it}p".replace("kp", "K") }).joinToString(" ") },
+                media?.audioCodec?.let { codec -> listOfNotNull(codec, media.audioChannels?.let { "${it}ch" }).joinToString(" ") },
+            ).joinToString("  ·  ").ifBlank { "no media info" }
+            _state.update {
+                if (it is UiState.Library) it.copy(banner = "${full.title}:  $summary  (details in log)", bannerId = it.bannerId + 1) else it
+            }
+        }
     }
 
     fun signOut() = runFlow {
@@ -134,6 +227,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         authToken = null
         userName = null
         current = null
+        pms = null
+        lastLibrary = null
         signIn()
     }
 
@@ -314,7 +409,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (saved == null) return showPicker()
         _state.value = UiState.Loading("Connecting to ${saved.name}…")
         val connection = connector.connect(saved, token)
-        if (connection != null) goHome(connection) else showPicker(error = unreachableMessage(saved))
+        if (connection != null) openServer(connection) else showPicker(error = unreachableMessage(saved))
     }
 
     private suspend fun loadServers(token: String): Boolean = try {
@@ -336,13 +431,100 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun showPicker(error: String? = null) {
-        _state.value = UiState.PickServer(servers, error = error, canCancel = current != null)
+        _state.value = UiState.PickServer(servers, error = error, canCancel = lastLibrary != null)
     }
 
-    private fun goHome(connection: ServerConnection) {
+    private suspend fun openServer(connection: ServerConnection) {
         current = connection
         Log.i(TAG, "Using '${connection.serverName}' via ${connection.kind} ${if (connection.secure) "https" else "http"} ${ServerConnector.hostOf(connection.uri)}")
-        _state.value = UiState.Home(userName, connection)
+        val server = PmsApi(http, clientInfo, connection)
+        pms = server
+        _state.value = UiState.Loading("Loading libraries from ${connection.serverName}…")
+        if (!loadLibraries(server)) return
+        val saved = store.selectedLibraryKey()?.let { key -> libraries.firstOrNull { it.key == key } }
+        if (saved != null) openLibrary(saved) else showLibraryPicker()
+    }
+
+    private suspend fun loadLibraries(server: PmsApi): Boolean = try {
+        libraries = server.videoLibraries()
+        Log.i(TAG, "Video libraries: " + libraries.joinToString { "'${it.title}' (key ${it.key}, ${it.type}, ${it.agent})" })
+        true
+    } catch (e: PlexHttpException) {
+        Log.w(TAG, "Listing libraries failed: ${e.message}")
+        problem("Couldn't load libraries", "${server.connection.serverName} answered with HTTP ${e.code}.")
+        false
+    } catch (e: IOException) {
+        Log.w(TAG, "Listing libraries failed: ${e.message}")
+        problem("Can't reach ${server.connection.serverName}", "Check that the server is running, then try again.")
+        false
+    }
+
+    private fun showLibraryPicker() {
+        val server = pms ?: return
+        _state.value = UiState.PickLibrary(
+            serverName = server.connection.serverName,
+            libraries = libraries,
+            error = if (libraries.isEmpty()) "No movie or TV libraries were found on ${server.connection.serverName}." else null,
+            canCancel = lastLibrary != null,
+        )
+    }
+
+    /** Shows the grid at once and fills it page by page. */
+    private suspend fun openLibrary(section: LibrarySection) {
+        val server = pms ?: return
+        val connection = server.connection
+        val initial = UiState.Library(
+            serverName = connection.serverName,
+            userName = userName,
+            section = section,
+            thumbs = Thumbnails(connection.uri, connection.serverId, connection.accessToken),
+        )
+        _state.value = initial
+        val items = ArrayList<PlexMetadata>()
+        var total: Int? = null
+        var error: String? = null
+        while (true) {
+            val page = try {
+                server.itemsPage(section, start = items.size, size = PAGE_SIZE)
+            } catch (e: IOException) {
+                Log.w(TAG, "Loading '${section.title}' failed at item ${items.size}: ${e.message}")
+                error = "Couldn't load ${if (items.isEmpty()) "this library" else "all items"} from ${connection.serverName}."
+                break
+            }
+            items += page.items
+            total = page.totalSize ?: total
+            _state.update {
+                if (it is UiState.Library && it.section.key == section.key) it.copy(items = items.toList(), totalSize = total) else it
+            }
+            val done = page.items.isEmpty() || (total?.let { items.size >= it } ?: (page.items.size < PAGE_SIZE))
+            if (done) break
+        }
+        Log.i(TAG, "Library '${section.title}': ${items.size} item(s)" + (total?.let { " of $it" } ?: ""))
+        _state.update {
+            if (it is UiState.Library && it.section.key == section.key) it.copy(loading = false, error = error) else it
+        }
+    }
+
+    private fun rememberLibraryView() {
+        (_state.value as? UiState.Library)?.let { lastLibrary = it.copy(banner = null) }
+    }
+
+    private fun logItem(item: PlexMetadata) {
+        Log.i(TAG, "Selected '${item.title}' key=${item.key} ratingKey=${item.ratingKey} type=${item.type} duration=${formatDuration(item.duration)}")
+        if (item.media.isEmpty()) Log.i(TAG, "  (no Media entries)")
+        item.media.forEachIndexed { i, m ->
+            Log.i(TAG, "  Media[$i] container=${m.container} video=${m.videoCodec} ${m.videoResolution} ${m.width}x${m.height} audio=${m.audioCodec} ${m.audioChannels}ch bitrate=${m.bitrate}kbps")
+            m.parts.forEachIndexed { j, p ->
+                Log.i(TAG, "    Part[$j] key=${p.key} container=${p.container} size=${p.size} file=${p.file}")
+                p.streams.forEach { s ->
+                    when (s.streamType) {
+                        1 -> Log.i(TAG, "      Video: ${s.codec} ${s.profile} ${s.width}x${s.height} — ${s.displayTitle}")
+                        2 -> Log.i(TAG, "      Audio: ${s.codec} ${s.channels}ch ${s.audioChannelLayout} ${s.samplingRate}Hz lang=${s.language} default=${s.default} selected=${s.selected} — ${s.displayTitle}")
+                        3 -> Log.i(TAG, "      Subtitle: ${s.codec} lang=${s.language} — ${s.displayTitle}")
+                    }
+                }
+            }
+        }
     }
 
     private fun problem(title: String, detail: String) {
@@ -396,6 +578,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TAG = "Ambience"
+        const val PAGE_SIZE = 100
         /**
          * Plex's docs suggest 1 s, but that tripped plex.tv's rate limit (429, 500 requests per
          * undocumented window) within minutes, so the app missed the link. See [pollInterval].
@@ -407,4 +590,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         /** Refresh when less than 2 days of the 7-day JWT remain. */
         const val REFRESH_AHEAD_SECONDS = 2 * 24 * 3600L
     }
+}
+
+/** "12h 0m", "45m", or "?" when unknown. */
+fun formatDuration(ms: Long?): String {
+    if (ms == null || ms <= 0) return "?"
+    val minutes = ms / 60_000
+    return if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m"
 }

@@ -10,7 +10,7 @@ Running record of where the project stands. Update at the end of every phase.
 | Setup | Distrobox, Java, Android SDK, adb, Shield connection | Done |
 | 0 | Proof of concept: video audio + Spotify mixing on the Shield | Done |
 | 1 | Plex sign-in (plex.tv/link PIN flow), server selection | Done |
-| 2 | Library selection and thumbnail grid | Not started |
+| 2 | Library selection and thumbnail grid | Done |
 | 3 | Playback with mixable audio (direct play / audio-only transcode) | Not started |
 | 4 | Playback overlay, volume, polish, README | Not started |
 | 5 | (Optional) Start a Spotify playlist from the app — feasibility first | Not started |
@@ -36,13 +36,19 @@ Running record of where the project stands. Update at the end of every phase.
 - **Server choice:** only the server's `clientIdentifier` is saved. Each launch re-fetches `clients.plex.tv/api/v2/resources` (addresses and server tokens can change) and probes all connections in parallel, taking the best that answers `GET /` with the right `machineIdentifier`: local HTTPS (plex.direct) → local plain HTTP by IP (for routers that block plex.direct DNS) → remote HTTPS → relay. Plain HTTP is never used for non-local connections or when the server requires secure connections.
 - **PIN QR code:** the PIN's `qr` URL is a PNG (white on transparent) encoding `https://www.plex.tv/link/?pin=<code>`; shown beside the code.
 - **minSdk 28** (was 26 in the PoC), per CLAUDE.md. The Phase 0 player is now `PlayerActivity`, opened from the home screen's "Play test video".
+- **Library grid is the home screen** (per CLAUDE.md UX). Video libraries = `type` movie or show from `GET /library/sections/all`; show libraries list all episodes flat (`/library/sections/{key}/all?type=4`), movie libraries `?type=1&sort=titleSort`. Paged 100 at a time with `X-Plex-Container-Start/Size` headers, advancing by items actually returned. Library choice is saved per server (changing server clears it).
+- **Card shapes:** "Other videos" libraries (movie type, agent `tv.plex.agents.none`) and episodes use 16:9 frame thumbnails, 4 per row; movie libraries with an agent use 2:3 posters, 6 per row.
+- **Thumbnails:** Plex photo transcoder `GET /photo/:/transcode?url=<thumb>&width&height&minSize=1&upscale=1` (640×360 or 360×540), loaded with Coil 3 over the shared OkHttp client. Token sent as an `X-Plex-Token` header, and memory/disk cache keys exclude it, so it never lands in a URL or on disk. The inner `url` didn't need a token for the server's own thumbs.
+- **D-pad:** tv-material `Card` with 1.08× focus scale, white border and glow; titles brighten on focus. A custom `BringIntoViewSpec` keeps the focused row ~30% down the screen. `focusRestorer` returns focus to the last card when coming back down from the top bar.
+- **Selecting an item (Phase 2 stand-in):** fetches `GET /library/metadata/{ratingKey}` and logs key, ratingKey, duration, Media (container, codecs, resolution, audio channels, bitrate), Part (key, container, size, file) and every stream; shows a one-line summary banner.
 - **Test video for the PoC:** ExoPlayer's `BigBuckBunny_320x180.mp4` (AAC-LC stereo 48 kHz). The older `gtv-videos-bucket` samples now return 403.
 
 ## Open questions
 
-- Do the ambience videos live in their own Plex library?
 - Seamless looping hasn't been tested on a real 12+ hour ambience video yet (planned for Phase 3).
 - `applicationId` is still the placeholder `com.example.ambience`; pick the real one before Phase 4.
+- The launcher tile is still a plain gradient with no text, so the app is hard to spot in "See all apps". Phase 4 adds a real banner with the name. (The label was renamed to "Ambience Player" in Phase 2.)
+- **Nice to have, not planned:** browse TV Shows like Plex does (show → season → episode) instead of a flat episode list. Low priority: the ambience videos are in Other Videos, which has no shows or seasons.
 - "Sign out" hasn't been exercised on the Shield yet (it forces a re-link). Try it once; it should show a fresh code.
 - Home screen: the long `plex.direct` hostname wraps onto a second line. Show the plain LAN address instead (Phase 4 polish).
 
@@ -50,5 +56,6 @@ Running record of where the project stands. Update at the end of every phase.
 
 - **2026-11-27** — Planned the app, wrote CLAUDE.md and PROMPTS.md. Worked out Bazzite setup: host `dnf` blocked → distrobox; Java 21 not in Fedora 44 → JDK 25. Created repo.
 - **2026-11-27** — Setup done: JDK 25, SDK command-line tools 22.0 (matches the current developer.android.com download), platform-tools 37.0.3, `~/.bashrc.d/android.sh`. Shield (SHIELD Android TV, Android 11 / API 30) paired over network adb.
+- **2026-11-27** — Phase 2 done. Confirmed on the Shield: navigation feels good, selecting Crackling Fireplace shows the title and encoding banner, the top bar switches libraries, TV Shows lists all episodes flat. App label renamed from "Ambience PoC" to "Ambience Player" after it was hard to find in the launcher. Earlier self-test via adb: libraries Movies / TV Shows / Other Videos found; the ambience videos are the 9 items in **Other Videos** (2–12 h each). Thumbnails load, focus ring and pivot scrolling work, focus restores from the top bar, Movies (1,509 items) pages in fully with posters. Selecting "Crackling Fireplace" logged: mkv, HEVC 4K 3840×2160, AAC stereo 48 kHz, ~50 Mbps, 11 h 54 m.
 - **2026-11-27** — Phase 1 done. JWT PIN sign-in with a Keystore RSA key, encrypted token storage, server list and connection probing. Verified on the Shield: linked as the Plex account, found server `Home Server`, chose local HTTPS via plex.direct (~90 ms; local HTTP also answered), relaunch skips sign-in and reconnects in ~2 s, Change server → Back returns home, test video still mixes with Spotify. The `/resources` fields (`connections`, `local`, `relay`, `httpsRequired`, `accessToken`) parsed as expected. Found and fixed: 1 s PIN polling tripped plex.tv's rate limit.
 - **2026-11-27** — Phase 0 done. PoC loops a sample video with `handleAudioFocus = false`, PCM-only output, no tunneling, no MediaSession, keep-screen-on. Confirmed by ear on the Shield: Spotify and the video play together, and D-pad volume changes only the video. Pushed to the private GitHub repo `lankyjames/AmbienceApp` (commit `57995aa`).

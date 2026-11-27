@@ -13,14 +13,15 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.darkColorScheme
 import com.example.ambience.ui.AppViewModel
-import com.example.ambience.ui.HomeScreen
+import com.example.ambience.ui.LibraryPickerScreen
+import com.example.ambience.ui.LibraryScreen
 import com.example.ambience.ui.LoadingScreen
 import com.example.ambience.ui.ProblemScreen
 import com.example.ambience.ui.ServerPickerScreen
 import com.example.ambience.ui.SignInScreen
 import com.example.ambience.ui.UiState
 
-/** Launcher entry: Plex sign-in, then server choice, then home. */
+/** Launcher entry: Plex sign-in → server → library → grid (the home screen). */
 class MainActivity : ComponentActivity() {
 
     private val viewModel: AppViewModel by viewModels()
@@ -42,10 +43,18 @@ class MainActivity : ComponentActivity() {
                             onSignOut = viewModel::signOut,
                             onCancel = viewModel::cancelServerPicker,
                         )
-                        is UiState.Home -> HomeScreen(
+                        is UiState.PickLibrary -> LibraryPickerScreen(
                             state = s,
-                            onPlayTest = { startActivity(Intent(this@MainActivity, PlayerActivity::class.java)) },
+                            onPick = viewModel::pickLibrary,
                             onChangeServer = viewModel::changeServer,
+                            onCancel = viewModel::cancelLibraryPicker,
+                        )
+                        is UiState.Library -> LibraryScreen(
+                            state = s,
+                            onSelect = viewModel::inspect,
+                            onChangeLibrary = viewModel::changeLibrary,
+                            onChangeServer = viewModel::changeServer,
+                            onPlayTest = { startActivity(Intent(this@MainActivity, PlayerActivity::class.java)) },
                             onSignOut = viewModel::signOut,
                         )
                     }
