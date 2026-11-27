@@ -30,7 +30,7 @@ The first run of `claude` opens a browser to log in (needs a paid Claude plan).
 
 ```bash
 cd ~/Documents
-git clone https://github.com/lankyjames/ambience-player.git AmbienceApp
+git clone https://github.com/lankyjames/AmbienceApp.git
 cd AmbienceApp
 claude
 ```

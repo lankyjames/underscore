@@ -45,6 +45,7 @@ The Plex Android TV app takes Android audio focus when it plays video and pauses
 - Install over Wi-Fi: Shield has developer options + network debugging enabled; `adb connect <SHIELD_IP>:5555`, then `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
 - Debug with `adb logcat` filtered to the app's tag.
 - Ask me for the Shield's IP address; don't guess it.
+- Toolchain pins and their reasons (Gradle 9.7.x / AGP 9.5 / Kotlin 2.4.21, compileSdk 37.2, AGP built-in Kotlin, Media3 `@OptIn`, PCM-only output provider) are in PROGRESS.md → "Decisions so far". Read them before changing build versions.
 
 ## Out of scope for now
 
