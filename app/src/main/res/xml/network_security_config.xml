@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Plex servers on the home network are sometimes reachable only by plain HTTP to their LAN IP
+  (for example when the router blocks plex.direct DNS). Cleartext can't be limited to "LAN IPs"
+  here, so the app enforces it in code: ServerConnector uses http:// only for connections Plex
+  marks as local, and never when the server requires secure connections. plex.tv, remote and
+  relay connections always use HTTPS.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

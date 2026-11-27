@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -14,10 +15,10 @@ android {
 
     defaultConfig {
         applicationId = "com.example.ambience" // placeholder: replace before any release
-        minSdk = 26
+        minSdk = 28
         targetSdk = 37
         versionCode = 1
-        versionName = "0.0.1-poc"
+        versionName = "0.1.0"
     }
 
     compileOptions {
@@ -27,6 +28,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -45,4 +47,10 @@ dependencies {
     implementation(libs.tv.material)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.datastore.preferences)
+    implementation(libs.okhttp)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.android)
 }

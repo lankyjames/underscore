@@ -9,7 +9,7 @@ Running record of where the project stands. Update at the end of every phase.
 | Plan | Project brief (CLAUDE.md), phased prompts (PROMPTS.md) | Done |
 | Setup | Distrobox, Java, Android SDK, adb, Shield connection | Done |
 | 0 | Proof of concept: video audio + Spotify mixing on the Shield | Done |
-| 1 | Plex sign-in (plex.tv/link PIN flow), server selection | Not started |
+| 1 | Plex sign-in (plex.tv/link PIN flow), server selection | Done |
 | 2 | Library selection and thumbnail grid | Not started |
 | 3 | Playback with mixable audio (direct play / audio-only transcode) | Not started |
 | 4 | Playback overlay, volume, polish, README | Not started |
@@ -29,16 +29,26 @@ Running record of where the project stands. Update at the end of every phase.
 - **PCM-only output in Media3 1.11:** `DefaultAudioSink.Builder.setAudioCapabilities` is ignored when a Context is given, so `PcmOnlyAudioOutputProvider` wraps `AudioTrackAudioOutputProvider` and reports every non-PCM format as unsupported, with offload and tunneling stripped. Verified on the Shield: `PCM_16BIT`, 48 kHz stereo, `offload=false tunneling=false`, and the app never appears in the audio-focus stack.
 - **Media3 `@UnstableApi`** is an AndroidX lint opt-in: use `@androidx.annotation.OptIn(UnstableApi::class)`, not a Kotlin `-opt-in` compiler flag.
 - **Ambience volume = D-pad up/down** during playback (5% steps, squared curve so steps sound even, on-screen level, persisted). The remote's volume keys go to the TV over HDMI-CEC and change both sounds, so they can't be used for this. Phase 4 moves this into the OK/center overlay.
+- **Plex sign-in uses JWT auth, not the legacy token.** Plex's docs (developer.plex.tv/pms, spec v1.2.3, "Authenticating with Plex") mark JWT "Recommended" for new apps and the classic token "Legacy". Flow: `POST clients.plex.tv/api/v2/pins` with the device's public JWK and `strong=false` → 4-character code for plex.tv/link (15 min) → poll `GET /api/v2/pins/{id}?deviceJWT=<signed>` once a second → `authToken` is a 7-day JWT. Refresh: `GET /api/v2/auth/nonce` → device-signed JWT → `POST /api/v2/auth/token`; works even after expiry. Refreshed when < 2 days remain or on HTTP 498; 401 → sign in again.
+- **Device key is RSA-2048 (RS256) in the Android Keystore**, not Ed25519: Android 11 has no platform Ed25519, and the docs allow RS256. Confirmed on the Shield: linking returned a 7-day JWT. (plex.tv doesn't check the device signature until a PIN is linked, so only a real link proves it.)
+- **PIN polling every 3 s, not the 1 s Plex's docs suggest.** 1 s polling hit plex.tv's rate limit (HTTP 429; `x-ratelimit-limit: 500`, window length undocumented) within minutes, so the app missed the first link. Polling now slows to 10 s / 30 s as `x-ratelimit-remaining` drops, honours `Retry-After`, backs off exponentially on 429, and logs it. A linked PIN expires within minutes, so a missed link means entering a new code.
+- **Token storage:** AES-256-GCM under a non-exportable Keystore key, ciphertext in DataStore (EncryptedSharedPreferences is deprecated). Backups and device transfer are disabled. Tokens are never logged (only type and expiry).
+- **Server choice:** only the server's `clientIdentifier` is saved. Each launch re-fetches `clients.plex.tv/api/v2/resources` (addresses and server tokens can change) and probes all connections in parallel, taking the best that answers `GET /` with the right `machineIdentifier`: local HTTPS (plex.direct) → local plain HTTP by IP (for routers that block plex.direct DNS) → remote HTTPS → relay. Plain HTTP is never used for non-local connections or when the server requires secure connections.
+- **PIN QR code:** the PIN's `qr` URL is a PNG (white on transparent) encoding `https://www.plex.tv/link/?pin=<code>`; shown beside the code.
+- **minSdk 28** (was 26 in the PoC), per CLAUDE.md. The Phase 0 player is now `PlayerActivity`, opened from the home screen's "Play test video".
 - **Test video for the PoC:** ExoPlayer's `BigBuckBunny_320x180.mp4` (AAC-LC stereo 48 kHz). The older `gtv-videos-bucket` samples now return 403.
 
 ## Open questions
 
 - Do the ambience videos live in their own Plex library?
 - Seamless looping hasn't been tested on a real 12+ hour ambience video yet (planned for Phase 3).
-- `applicationId` is still the placeholder `com.example.ambience`; pick the real one before Phase 4. minSdk is still 26 in code; CLAUDE.md says 28, so this changes in Phase 1.
+- `applicationId` is still the placeholder `com.example.ambience`; pick the real one before Phase 4.
+- "Sign out" hasn't been exercised on the Shield yet (it forces a re-link). Try it once; it should show a fresh code.
+- Home screen: the long `plex.direct` hostname wraps onto a second line. Show the plain LAN address instead (Phase 4 polish).
 
 ## Log
 
 - **2026-11-27** — Planned the app, wrote CLAUDE.md and PROMPTS.md. Worked out Bazzite setup: host `dnf` blocked → distrobox; Java 21 not in Fedora 44 → JDK 25. Created repo.
 - **2026-11-27** — Setup done: JDK 25, SDK command-line tools 22.0 (matches the current developer.android.com download), platform-tools 37.0.3, `~/.bashrc.d/android.sh`. Shield (SHIELD Android TV, Android 11 / API 30) paired over network adb.
+- **2026-11-27** — Phase 1 done. JWT PIN sign-in with a Keystore RSA key, encrypted token storage, server list and connection probing. Verified on the Shield: linked as the Plex account, found server `Home Server`, chose local HTTPS via plex.direct (~90 ms; local HTTP also answered), relaunch skips sign-in and reconnects in ~2 s, Change server → Back returns home, test video still mixes with Spotify. The `/resources` fields (`connections`, `local`, `relay`, `httpsRequired`, `accessToken`) parsed as expected. Found and fixed: 1 s PIN polling tripped plex.tv's rate limit.
 - **2026-11-27** — Phase 0 done. PoC loops a sample video with `handleAudioFocus = false`, PCM-only output, no tunneling, no MediaSession, keep-screen-on. Confirmed by ear on the Shield: Spotify and the video play together, and D-pad volume changes only the video. Pushed to the private GitHub repo `lankyjames/AmbienceApp` (commit `57995aa`).
