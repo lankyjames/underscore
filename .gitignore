@@ -1,8 +1,23 @@
+# Gradle
 .gradle/
-.kotlin/
 build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Android / IDE
 local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
 .idea/
 *.iml
-captures/
-.cxx/
+
+# OS
+.DS_Store
+
+# Secrets
+.env
+*.token
