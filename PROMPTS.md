@@ -166,6 +166,7 @@ Give me a recommendation and wait for my go-ahead before implementing. If I appr
 
 ## Backlog (ideas, not yet phases)
 
+- **Seasonal themes for spring and summer:** two more themes in the picker, with their own faint background shapes (e.g. spring: blossoms or rain; summer: fireflies or a warm sun), optionally switched on for the whole season by the automatic holiday setting, with the holiday themes taking priority on their dates.
 - **Calmer playback controls** (built 2026-11-28): in the OK overlay, make the video controls (back 30 s, play/pause, forward 30 s, next) larger and more prominent, and set them apart from the smaller utility buttons (info, sleep timer, save scene, caption, dashboard). It looks too cluttered now.
 - **Theme picker** (built 2026-11-28): choose between colour palettes (Midnight Pine & Ember plus others), and seasonal/holiday themes (e.g. a winter or Halloween look), in Settings.
 - **A prettier startup screen** (built 2026-11-28): instead of the plain loading screen, something chill and cozy (a gentle animation or scene) while the app signs in and connects. Keep the status messages, but smaller, at the bottom, and snarky.

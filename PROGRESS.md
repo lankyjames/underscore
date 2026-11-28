@@ -28,6 +28,7 @@ Running record of where the project stands. Update at the end of every phase.
 | Backlog | Calmer playback controls (bigger video controls, set apart from small buttons) | Done |
 | Later | Spotify Level 2 (Web API) | Shelved after the rules check (see Decisions) |
 | Backlog | Theme picker (palettes, holiday themes) | Done |
+| Backlog | Seasonal themes for spring and summer | Not started |
 
 ## Decisions so far
 
