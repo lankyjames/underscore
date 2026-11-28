@@ -199,92 +199,26 @@ private fun SectionTitle(text: String) {
     Spacer(Modifier.height(4.dp))
 }
 
-/**
- * Search box and button, TV-style: the box is a plain focusable field showing the text, so
- * D-pad focus passes over it without popping the keyboard (this keyboard ignores
- * showKeyboardOnFocus = false). OK swaps in the real text field and opens the keyboard;
- * its Search key, the Search button, or Up/Down end editing.
- */
+/** The place search box ([TvTextBox]) and its Search button. */
 @Composable
 private fun PlaceSearch(initial: String, searching: Boolean, onSearch: (String) -> Unit, fieldFocus: FocusRequester) {
     var text by rememberSaveable { mutableStateOf(initial) }
-    var editing by remember { mutableStateOf(false) }
-    val editor = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val interaction = remember { MutableInteractionSource() }
-    val boxFocused by interaction.collectIsFocusedAsState()
-    var editorFocused by remember { mutableStateOf(false) }
-    val focused = boxFocused || editorFocused
-    val shape = RoundedCornerShape(10.dp)
-
-    fun stopEditing(thenSearch: Boolean) {
-        keyboard?.hide()
-        editing = false
-        runCatching { fieldFocus.requestFocus() }
-        if (thenSearch) onSearch(text)
-    }
-
-    LaunchedEffect(editing) {
-        if (editing) {
-            withFrameNanos { }
-            runCatching { editor.requestFocus() }
-            keyboard?.show()
-        }
-    }
-
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .width(520.dp)
-                .focusRequester(fieldFocus)
-                .onKeyEvent {
-                    val ok = it.key == Key.DirectionCenter || it.key == Key.Enter || it.key == Key.NumPadEnter
-                    if (ok && it.type == KeyEventType.KeyUp && !editing) {
-                        editing = true
-                        true
-                    } else {
-                        ok // swallow the matching KeyDown too
-                    }
-                }
-                .focusable(interactionSource = interaction)
-                .background(AmbiencePalette.Surface, shape)
-                .border(BorderStroke(if (focused) 3.dp else 1.dp, if (focused) AmbienceTokens.FocusRing else AmbiencePalette.Outline), shape)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            if (editing) {
-                BasicTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.titleMedium.copy(color = AmbiencePalette.Linen),
-                    cursorBrush = SolidColor(AmbiencePalette.Linen),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { stopEditing(thenSearch = true) }),
-                    modifier = Modifier
-                        .focusRequester(editor)
-                        .onFocusChanged {
-                            if (editorFocused && !it.isFocused) editing = false
-                            editorFocused = it.isFocused
-                        }
-                        // A focused text field keeps the arrow keys for its cursor, which traps
-                        // D-pad focus on a TV: Up/Down end editing and move on.
-                        .onPreviewKeyEvent {
-                            if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                            when (it.key) {
-                                Key.DirectionDown -> { stopEditing(false); focusManager.moveFocus(FocusDirection.Down) }
-                                Key.DirectionUp -> { stopEditing(false); focusManager.moveFocus(FocusDirection.Up) }
-                                else -> false
-                            }
-                        },
-                )
-            } else if (text.isEmpty()) {
-                Text("Town or city, e.g. Springfield  (press OK to type)", style = MaterialTheme.typography.titleMedium, color = AmbienceTokens.TextSecondary.copy(alpha = 0.7f))
-            } else {
-                Text(text, style = MaterialTheme.typography.titleMedium, color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
+        TvTextBox(
+            value = text,
+            onValueChange = { text = it },
+            placeholder = "Town or city, e.g. Springfield  (press OK to type)",
+            imeAction = ImeAction.Search,
+            onImeAction = { onSearch(text) },
+            focusRequester = fieldFocus,
+            modifier = Modifier.width(520.dp),
+        )
         Spacer(Modifier.width(12.dp))
-        Button(onClick = { stopEditing(thenSearch = true) }) { Text(if (searching) "Searching…" else "Search") }
+        Button(onClick = {
+            keyboard?.hide()
+            runCatching { fieldFocus.requestFocus() }
+            onSearch(text)
+        }) { Text(if (searching) "Searching…" else "Search") }
     }
 }

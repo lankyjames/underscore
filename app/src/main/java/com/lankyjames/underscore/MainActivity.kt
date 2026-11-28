@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
                 val banner by viewModel.banner.collectAsStateWithLifecycle()
                 val recent by viewModel.recent.collectAsStateWithLifecycle()
                 val weather by viewModel.weather.collectAsStateWithLifecycle()
+                val scenes by viewModel.scenes.collectAsStateWithLifecycle()
                 val nowPlaying by SpotifyNowPlaying.state.collectAsStateWithLifecycle()
                 val spotifyAccess by SpotifyNowPlaying.access.collectAsStateWithLifecycle()
                 val active = playback.isActive
@@ -89,7 +90,13 @@ class MainActivity : ComponentActivity() {
                     if (active) ContentFrame(player = playback.player, modifier = Modifier.fillMaxSize())
 
                     if (watching && active) {
-                        PlaybackLayer(playback, nowPlaying, spotifyAccess, onLeaveFullScreen = viewModel::leaveFullScreen)
+                        PlaybackLayer(
+                            playback,
+                            nowPlaying,
+                            spotifyAccess,
+                            onLeaveFullScreen = viewModel::leaveFullScreen,
+                            onSaveScene = viewModel::saveCurrentAsScene,
+                        )
                     } else {
                         val overVideo = active && state is UiState.Home
                         Surface(
@@ -98,7 +105,7 @@ class MainActivity : ComponentActivity() {
                                 containerColor = if (overVideo) AmbiencePalette.Scrim.copy(alpha = 0.6f) else MaterialTheme.colorScheme.background,
                             ),
                         ) {
-                            Screen(state, recent, weather, nowPlaying, spotifyAccess)
+                            Screen(state, recent, scenes, weather, nowPlaying, spotifyAccess)
                         }
                     }
 
@@ -114,6 +121,7 @@ class MainActivity : ComponentActivity() {
     private fun Screen(
         state: UiState,
         recent: List<com.lankyjames.underscore.history.SceneUsage>,
+        scenes: List<com.lankyjames.underscore.history.SavedScene>,
         weather: com.lankyjames.underscore.weather.WeatherNow?,
         nowPlaying: NowPlaying?,
         spotifyAccess: Boolean,
@@ -141,6 +149,11 @@ class MainActivity : ComponentActivity() {
                 onSleepTimer = { viewModel.showComingLater("The sleep timer") },
                 nowPlaying = nowPlaying,
                 spotifyAccess = spotifyAccess,
+                scenes = scenes,
+                onPlaySavedScene = viewModel::playSavedScene,
+                onRenameScene = viewModel::renameScene,
+                onDeleteScene = viewModel::deleteScene,
+                onSaveRecent = viewModel::saveRecentAsScene,
             )
             is UiState.Settings -> {
                 BackHandler { viewModel.goHome() }
@@ -176,6 +189,7 @@ class MainActivity : ComponentActivity() {
                 LibraryScreen(
                     state = state,
                     onSelect = viewModel::play,
+                    onSave = viewModel::saveGridItemAsScene,
                     onChangeLibrary = viewModel::changeLibrary,
                     onPlayTest = viewModel::playTestVideo,
                 )

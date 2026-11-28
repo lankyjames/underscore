@@ -22,6 +22,7 @@ fun PlaybackLayer(
     nowPlaying: NowPlaying?,
     spotifyAccess: Boolean,
     onLeaveFullScreen: () -> Unit,
+    onSaveScene: () -> Unit,
 ) {
     val error = playback.error
     BackHandler(enabled = error == null && !playback.overlayVisible) { onLeaveFullScreen() }
@@ -66,6 +67,7 @@ fun PlaybackLayer(
                 hasNext = request.next != null,
                 captionOn = if (spotifyAccess) playback.spotifyCaption else null,
                 onToggleCaption = playback::toggleSpotifyCaption,
+                onSaveScene = if (request.scene != null) onSaveScene else null,
                 onVolumeStep = { playback.setVolume(playback.volumePercent + it) },
                 onTogglePause = playback::togglePause,
                 onSeekBy = playback::seekBy,

@@ -26,6 +26,8 @@ import com.lankyjames.underscore.playback.FailureKind
 import com.lankyjames.underscore.playback.PlaybackAttempt
 import com.lankyjames.underscore.playback.PrepareResult
 import com.lankyjames.underscore.history.SceneUsage
+import com.lankyjames.underscore.history.SavedScene
+import com.lankyjames.underscore.playback.VolumeCurve
 import com.lankyjames.underscore.weather.OpenMeteo
 import com.lankyjames.underscore.weather.WeatherNow
 import com.lankyjames.underscore.weather.WeatherPlace
@@ -196,6 +198,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Recently played scenes on the current server, newest first (from play history). */
     val recent: StateFlow<List<SceneUsage>> = _recent.asStateFlow()
 
+    private val _scenes = MutableStateFlow<List<SavedScene>>(emptyList())
+
+    /** Saved scenes on the current server, in the order they were saved. */
+    val scenes: StateFlow<List<SavedScene>> = _scenes.asStateFlow()
+
     private val _weather = MutableStateFlow<WeatherNow?>(null)
     val weather: StateFlow<WeatherNow?> = _weather.asStateFlow()
 
@@ -321,6 +328,88 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         startPlaying(server, section, items, item)
     }
 
+    // ---- Saved scenes ---------------------------------------------------------------------------
+
+    /** Dashboard Scenes row: play [scene]'s video at its volume (just the volume if it's already on). */
+    fun playSavedScene(scene: SavedScene) {
+        val server = pms ?: return
+        val video = scene.video
+        if (playback.request?.scene?.let { it.serverId == video.serverId && it.ratingKey == video.ratingKey } == true) {
+            playback.setVolume(scene.volumePercent)
+            watch()
+            return
+        }
+        if (video.serverId != server.connection.serverId) return showBanner("${scene.name} is on another server.")
+        val section = libraries.firstOrNull { it.key == video.libraryKey } ?: library?.section
+            ?: return showBanner("Couldn't find the library for ${scene.name}.")
+        val item = PlexMetadata(ratingKey = video.ratingKey, title = video.title, thumb = video.thumb)
+        val items = library?.takeIf { it.section.key == section.key && it.items.isNotEmpty() }?.items ?: listOf(item)
+        startPlaying(server, section, items, item, volumePercent = scene.volumePercent)
+    }
+
+    /** Playback overlay "Save as scene": the playing video at the current volume. */
+    fun saveCurrentAsScene() {
+        val video = playback.request?.scene ?: return
+        viewModelScope.launch { playback.notify(saveScene(video, playback.volumePercent)) }
+    }
+
+    /** Hold OK on a grid card: that video at the current ambience volume. */
+    fun saveGridItemAsScene(item: PlexMetadata) {
+        val connection = current ?: return
+        val section = library?.section ?: return
+        val video = SceneRef(connection.serverId, section.key, item.ratingKey, item.title, item.thumb)
+        viewModelScope.launch { showBanner(saveScene(video, playback.volumePercent)) }
+    }
+
+    /** Hold OK on a Recent card. */
+    fun saveRecentAsScene(usage: SceneUsage) {
+        viewModelScope.launch { showBanner(saveScene(usage.scene, playback.volumePercent)) }
+    }
+
+    fun renameScene(scene: SavedScene, name: String) {
+        val clean = name.trim().take(60)
+        if (clean.isEmpty() || clean == scene.name) return
+        viewModelScope.launch {
+            runCatching { history.renameScene(scene.id, clean) }
+            Log.i(TAG, "Scenes: renamed '${scene.name}' to '$clean'")
+            refreshScenes()
+        }
+    }
+
+    fun deleteScene(scene: SavedScene) {
+        viewModelScope.launch {
+            runCatching { history.deleteScene(scene.id) }
+            Log.i(TAG, "Scenes: deleted '${scene.name}'")
+            showBanner("Deleted ${scene.name}.")
+            refreshScenes()
+        }
+    }
+
+    /** Saves [video] at [volume] unless that exact pair is saved already; returns what to tell the user. */
+    private suspend fun saveScene(video: SceneRef, volume: Int): String {
+        val existing = runCatching { history.savedScenes(video.serverId) }.getOrDefault(emptyList())
+        existing.firstOrNull { it.video.ratingKey == video.ratingKey && it.volumePercent == volume }?.let {
+            return "Already saved as ${it.name}."
+        }
+        val taken = existing.map { it.name }.toSet()
+        val name = generateSequence(2) { it + 1 }.map { "${video.title} $it" }
+            .let { numbered -> if (video.title !in taken) video.title else numbered.first { it !in taken } }
+        return try {
+            history.addScene(name, video, volume)
+            Log.i(TAG, "Scenes: saved '$name' (${video.ratingKey}) at $volume%")
+            refreshScenes()
+            "Saved scene: $name at ${VolumeCurve.label(volume)}"
+        } catch (e: Exception) {
+            Log.w(TAG, "Scenes: save failed (${e.javaClass.simpleName})")
+            "Couldn't save the scene."
+        }
+    }
+
+    private suspend fun refreshScenes() {
+        val serverId = current?.serverId ?: return
+        _scenes.value = runCatching { history.savedScenes(serverId) }.getOrDefault(emptyList())
+    }
+
     // ---- Settings -----------------------------------------------------------------------------
 
     fun openSettings() {
@@ -387,12 +476,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Prepares [item] ([prepare]) and plays it full screen; "next" walks [items]. */
-    private fun startPlaying(server: PmsApi, section: LibrarySection, items: List<PlexMetadata>, item: PlexMetadata) {
+    private fun startPlaying(
+        server: PmsApi,
+        section: LibrarySection,
+        items: List<PlexMetadata>,
+        item: PlexMetadata,
+        volumePercent: Int? = null,
+    ) {
         if (playJob?.isActive == true) return
         playJob = viewModelScope.launch {
             showBanner("Opening ${item.title}…")
             when (val result = prepare(server, section, items, item)) {
-                is PrepareResult.Ready -> openPlayer(result.request)
+                is PrepareResult.Ready -> {
+                    volumePercent?.let(playback::setVolume) // a saved scene's level
+                    openPlayer(result.request)
+                }
                 is PrepareResult.Failed -> when (result.kind) {
                     FailureKind.SERVER_UNREACHABLE -> serverLost()
                     FailureKind.AUTH -> authLost()
@@ -887,6 +985,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val serverId = current?.serverId ?: return
         viewModelScope.launch {
             _recent.value = runCatching { history.recentScenes(12) }.getOrDefault(emptyList()).filter { it.scene.serverId == serverId }
+            refreshScenes()
         }
     }
 

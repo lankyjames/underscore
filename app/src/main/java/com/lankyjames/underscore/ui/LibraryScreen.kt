@@ -88,6 +88,7 @@ private val PivotBringIntoViewSpec = object : BringIntoViewSpec {
 fun LibraryScreen(
     state: UiState.Library,
     onSelect: (PlexMetadata) -> Unit,
+    onSave: (PlexMetadata) -> Unit,
     onChangeLibrary: () -> Unit,
     onPlayTest: () -> Unit,
 ) {
@@ -151,6 +152,7 @@ fun LibraryScreen(
                                 showEpisodeInfo = state.section.type == "show",
                                 lastPlayed = item.ratingKey == state.lastPlayedKey,
                                 onClick = { onSelect(item) },
+                                onLongClick = { onSave(item) },
                                 modifier = if (item.ratingKey == entryKey) Modifier.focusRequester(entryCard) else Modifier,
                             )
                         }
@@ -193,6 +195,7 @@ private fun MediaCard(
     showEpisodeInfo: Boolean,
     lastPlayed: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -202,6 +205,7 @@ private fun MediaCard(
     Column(modifier) {
         Card(
             onClick = onClick,
+            onLongClick = onLongClick, // hold OK: save as a scene
             interactionSource = interaction,
             shape = CardDefaults.shape(CardShape),
             scale = CardDefaults.scale(focusedScale = 1.08f),
@@ -309,6 +313,7 @@ fun BannerMessage(text: String, id: Int, modifier: Modifier = Modifier) {
             .background(AmbiencePalette.Surface.copy(alpha = 0.96f), RoundedCornerShape(12.dp))
             .padding(horizontal = 24.dp, vertical = 14.dp),
     ) {
-        Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // Explicit color: the banner is drawn outside any Surface, where content color defaults to black.
+        Text(text, style = MaterialTheme.typography.titleMedium, color = AmbiencePalette.Linen, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

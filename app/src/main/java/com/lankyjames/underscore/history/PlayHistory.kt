@@ -24,6 +24,19 @@ data class SceneRef(
     val thumb: String?,
 )
 
+/**
+ * A saved scene: a video plus the ambience volume it plays at, under a name the user can
+ * change. [spotifyUri] is reserved for a playlist once Spotify Level 2 exists.
+ */
+data class SavedScene(
+    val id: Long,
+    val name: String,
+    val video: SceneRef,
+    val volumePercent: Int,
+    val createdAt: Long,
+    val spotifyUri: String? = null,
+)
+
 /** One scene's total over some period. */
 data class SceneUsage(val scene: SceneRef, val seconds: Long, val lastPlayedAt: Long)
 
@@ -45,7 +58,7 @@ enum class Daypart(val label: String) {
 }
 
 /**
- * On-device play history: one row per playback session, with the seconds the video was
+ * On-device play history and saved scenes. History is one row per playback session, with the seconds the video was
  * actually playing. It feeds the dashboard's Recent row, stats and time-of-day suggestions.
  *
  * Plain framework SQLite (no Room/KSP: one table doesn't justify a code generator next to our
@@ -106,6 +119,53 @@ class PlayHistory(context: Context) {
     /** Drops a session that never actually played (failed start, immediate Back). */
     suspend fun deleteSession(id: Long) = io {
         helper.writableDatabase.delete(TABLE, "id = ?", arrayOf(id.toString()))
+    }
+
+    // ---- Saved scenes ------------------------------------------------------------------------
+
+    /** Saved scenes on [serverId], in the order they were saved. */
+    suspend fun savedScenes(serverId: String): List<SavedScene> = io {
+        helper.readableDatabase.rawQuery(
+            "SELECT server_id, library_key, rating_key, title, thumb, id, name, volume_percent, created_at, spotify_uri " +
+                "FROM $SCENES WHERE server_id = ? ORDER BY created_at, id",
+            arrayOf(serverId),
+        ).use { c ->
+            generateSequence { if (c.moveToNext()) c else null }.map {
+                SavedScene(
+                    id = it.getLong(5),
+                    name = it.getString(6),
+                    video = scene(it),
+                    volumePercent = it.getInt(7),
+                    createdAt = it.getLong(8),
+                    spotifyUri = it.getString(9),
+                )
+            }.toList()
+        }
+    }
+
+    suspend fun addScene(name: String, video: SceneRef, volumePercent: Int, now: Long = System.currentTimeMillis()): Long = io {
+        helper.writableDatabase.insertOrThrow(
+            SCENES,
+            null,
+            ContentValues().apply {
+                put("name", name)
+                put("server_id", video.serverId)
+                put("library_key", video.libraryKey)
+                put("rating_key", video.ratingKey)
+                put("title", video.title)
+                put("thumb", video.thumb)
+                put("volume_percent", volumePercent)
+                put("created_at", now)
+            },
+        )
+    }
+
+    suspend fun renameScene(id: Long, name: String) = io {
+        helper.writableDatabase.update(SCENES, ContentValues().apply { put("name", name) }, "id = ?", arrayOf(id.toString()))
+    }
+
+    suspend fun deleteScene(id: Long) = io {
+        helper.writableDatabase.delete(SCENES, "id = ?", arrayOf(id.toString()))
     }
 
     /** Most recently played distinct scenes, newest first. */
@@ -188,8 +248,37 @@ class PlayHistory(context: Context) {
 
     private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, "play_history.db", null, 1) {
+    private class Helper(context: Context) : SQLiteOpenHelper(context, "play_history.db", null, 2) {
         override fun onCreate(db: SQLiteDatabase) {
+            createSessions(db)
+            createScenes(db)
+        }
+
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            if (oldVersion < 2) createScenes(db)
+        }
+
+        /** Version 2: saved scenes, in the same on-device database as the history. */
+        private fun createScenes(db: SQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE $SCENES (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    server_id TEXT NOT NULL,
+                    library_key TEXT,
+                    rating_key TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    thumb TEXT,
+                    volume_percent INTEGER NOT NULL,
+                    created_at INTEGER NOT NULL,
+                    spotify_uri TEXT
+                )
+                """.trimIndent(),
+            )
+        }
+
+        private fun createSessions(db: SQLiteDatabase) {
             db.execSQL(
                 """
                 CREATE TABLE $TABLE (
@@ -210,11 +299,10 @@ class PlayHistory(context: Context) {
             db.execSQL("CREATE INDEX idx_play_session_started ON $TABLE(started_at)")
             db.execSQL("CREATE INDEX idx_play_session_scene ON $TABLE(server_id, rating_key)")
         }
-
-        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
     }
 
     private companion object {
         const val TABLE = "play_session"
+        const val SCENES = "saved_scene"
     }
 }

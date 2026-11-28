@@ -34,7 +34,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import com.lankyjames.underscore.history.SavedScene
+import com.lankyjames.underscore.playback.VolumeCurve
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.clip
 import com.lankyjames.underscore.spotify.NowPlaying
@@ -45,8 +48,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
@@ -69,7 +74,7 @@ private val PanelShape = RoundedCornerShape(16.dp)
 
 /**
  * The dashboard: header (clock, date, weather, sleep timer, settings), the Now Playing hero
- * (scene and Spotify), Recent ambience and Browse rows. Drawn over the playing scene (dimmed) when one is loaded,
+ * (scene and Spotify), Scenes, Recent ambience and Browse rows. Drawn over the playing scene (dimmed) when one is loaded,
  * otherwise over Pine. Focus starts on the hero's main button.
  */
 @Composable
@@ -86,8 +91,30 @@ fun DashboardScreen(
     onSleepTimer: () -> Unit,
     nowPlaying: NowPlaying?,
     spotifyAccess: Boolean,
+    scenes: List<SavedScene>,
+    onPlaySavedScene: (SavedScene) -> Unit,
+    onRenameScene: (SavedScene, String) -> Unit,
+    onDeleteScene: (SavedScene) -> Unit,
+    onSaveRecent: (SceneUsage) -> Unit,
 ) {
     val heroButton = remember { FocusRequester() }
+    val firstScene = remember { FocusRequester() }
+    var sceneMenu by remember { mutableStateOf<SavedScene?>(null) }
+    // A deleted scene's card took focus with it: land on the first scene, or the hero.
+    var sceneCount by remember { mutableIntStateOf(scenes.size) }
+    LaunchedEffect(scenes.size) {
+        if (scenes.size < sceneCount) focusWhenReady(if (scenes.isNotEmpty()) firstScene else heroButton)
+        sceneCount = scenes.size
+    }
+    sceneMenu?.let { scene ->
+        SceneDialog(
+            scene = scene,
+            onDismiss = { sceneMenu = null },
+            onPlay = { onPlaySavedScene(scene) },
+            onRename = { onRenameScene(scene, it) },
+            onDelete = { onDeleteScene(scene) },
+        )
+    }
     val active = playback.isActive
     val panel = if (active) AmbiencePalette.Surface.copy(alpha = 0.82f) else AmbiencePalette.Surface
 
@@ -109,16 +136,23 @@ fun DashboardScreen(
         // the hero under the header on launch. Vertically, scroll only as far as needed; the
         // rows inside keep the TV behavior.
         val rowSpec = LocalBringIntoViewSpec.current
-        CompositionLocalProvider(LocalBringIntoViewSpec provides MinimalScroll) {
+        val density = LocalDensity.current
+        val minimal = remember(density) { with(density) { MinimalScroll(above = 16.dp.toPx(), below = 64.dp.toPx()) } }
+        CompositionLocalProvider(LocalBringIntoViewSpec provides minimal) {
+        val scroll = rememberScrollState()
+        val scope = rememberCoroutineScope()
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(start = 36.dp, end = 36.dp, top = 4.dp, bottom = 27.dp),
         ) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
         Hero(
-            modifier = Modifier.padding(horizontal = 12.dp),
+            // Back at the top row: show the whole page top, not just enough to see the button.
+            modifier = Modifier
+                .padding(horizontal = 12.dp)
+                .onFocusChanged { if (it.hasFocus) scope.launch { scroll.animateScrollTo(0) } },
             state = state,
             playback = playback,
             last = recent.firstOrNull(),
@@ -131,6 +165,32 @@ fun DashboardScreen(
             onPlayScene = onPlayScene,
             onOpenLibrary = onOpenLibrary,
         )
+        RowTitle("Scenes")
+        if (scenes.isEmpty()) {
+            Text(
+                "Save the video and volume you like as a scene: the bookmark button in the playback overlay, or hold OK on a video.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AmbienceTokens.TextSecondary,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        } else {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.dpadRow(firstScene),
+            ) {
+                itemsIndexed(scenes, key = { _, it -> it.id }) { index, scene ->
+                    SavedSceneCard(
+                        scene,
+                        state.thumbs,
+                        playing = playback.request?.scene?.ratingKey == scene.video.ratingKey && playback.volumePercent == scene.volumePercent,
+                        onClick = { onPlaySavedScene(scene) },
+                        onOptions = { sceneMenu = scene },
+                        modifier = if (index == 0) Modifier.focusRequester(firstScene) else Modifier,
+                    )
+                }
+            }
+        }
         if (recent.isNotEmpty()) {
             RowTitle("Recent ambience")
             val firstRecent = remember { FocusRequester() }
@@ -144,6 +204,7 @@ fun DashboardScreen(
                         usage,
                         state.thumbs,
                         onClick = { onPlayScene(usage) },
+                        onLongClick = { onSaveRecent(usage) },
                         modifier = if (index == 0) Modifier.focusRequester(firstRecent) else Modifier,
                     )
                 }
@@ -181,13 +242,15 @@ fun DashboardScreen(
     }
 }
 
-/** Scrolls just enough to show the focused item, plus a margin for its focus scale. */
+/**
+ * Scrolls just enough to show the focused item, with margins for its focus scale and, below,
+ * for the title lines under a card (the card is what has focus, not its labels).
+ */
 @OptIn(ExperimentalFoundationApi::class)
-private val MinimalScroll = object : BringIntoViewSpec {
+private class MinimalScroll(private val above: Float, private val below: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-        val margin = 24f
-        val start = offset - margin
-        val end = offset + size + margin
+        val start = offset - above
+        val end = offset + size + below
         return when {
             start < 0f -> start
             end > containerSize -> minOf(end - containerSize, start)
@@ -341,11 +404,47 @@ private fun RowTitle(text: String) {
     Spacer(Modifier.height(6.dp))
 }
 
+/**
+ * A saved scene: thumbnail, name, volume. OK plays it; holding OK opens its options. (Not the
+ * remote's Menu key: the Shield keeps that for itself and never passes it to apps.)
+ */
 @Composable
-private fun SceneCard(usage: SceneUsage, thumbs: Thumbnails, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun SavedSceneCard(
+    scene: SavedScene,
+    thumbs: Thumbnails,
+    playing: Boolean,
+    onClick: () -> Unit,
+    onOptions: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier.width(228.dp)) {
         Card(
             onClick = onClick,
+            onLongClick = onOptions,
+            shape = CardDefaults.shape(CardShape),
+            scale = CardDefaults.scale(focusedScale = 1.08f),
+            border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, AmbienceTokens.FocusRing), shape = CardShape)),
+            glow = CardDefaults.glow(focusedGlow = Glow(elevationColor = AmbienceTokens.FocusGlow, elevation = 12.dp)),
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+        ) {
+            PlexThumb(scene.video.thumb, thumbs, 640, 360, Modifier.fillMaxSize())
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(scene.name, style = MaterialTheme.typography.titleSmall, color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            if (playing) "Playing  ·  ${VolumeCurve.label(scene.volumePercent)}" else "Volume ${VolumeCurve.label(scene.volumePercent)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (playing) AmbienceTokens.Highlight else AmbienceTokens.TextSecondary,
+        )
+    }
+}
+
+@Composable
+private fun SceneCard(usage: SceneUsage, thumbs: Thumbnails, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.width(228.dp)) {
+        Card(
+            onClick = onClick,
+            onLongClick = onLongClick,
             shape = CardDefaults.shape(CardShape),
             scale = CardDefaults.scale(focusedScale = 1.08f),
             border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, AmbienceTokens.FocusRing), shape = CardShape)),

@@ -284,6 +284,9 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         tracker = null
     }
 
+    /** A short notice in the top-left over full-screen video (e.g. "Saved as a scene"). */
+    fun notify(text: String) = showInfo(text)
+
     private fun showInfo(text: String) {
         infoText = text
         infoShownCount++
