@@ -49,6 +49,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
@@ -67,7 +68,8 @@ private const val OVERLAY_TIMEOUT_MS = 6_000L
 
 /**
  * The OK/center overlay: title and progress, ambience volume slider (focused first;
- * Left/Right adjust it), video controls, "Next video" and "Back to library". Any key press
+ * Left/Right adjust it), the video controls large on their own row, and the utility buttons
+ * (info, sleep timer, save scene, caption, dashboard) small in a quiet pill below. Any key press
  * restarts the hide timer. The video controls are on-screen only: the remote's own
  * play/pause key still goes to Spotify.
  */
@@ -117,7 +119,7 @@ fun PlaybackOverlay(
                 lastKeyAt = System.nanoTime()
                 false
             }
-            .padding(start = 56.dp, end = 56.dp, top = 72.dp, bottom = 36.dp),
+            .padding(start = 56.dp, end = 56.dp, top = 56.dp, bottom = 32.dp),
     ) {
         Text(title, style = MaterialTheme.typography.headlineMedium, color = OverlayText, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(description, style = MaterialTheme.typography.bodyLarge, color = OverlayText.copy(alpha = 0.7f), maxLines = 1)
@@ -133,98 +135,94 @@ fun PlaybackOverlay(
                 .focusProperties { down = playPause }
                 .onFocusChanged { if (it.isFocused) focusedName = null },
         )
-        Spacer(Modifier.height(16.dp))
-        Spacer(Modifier.height(6.dp))
-        // Info at the left end; transport controls centered; sleep timer, Save as scene, the caption switch and "Dashboard" on the right.
-        Box(Modifier.fillMaxWidth()) {
-            val track = { name: String -> Modifier.onFocusChanged { if (it.isFocused) focusedName = name } }
-            // Help on its own at the left end, balancing the group on the right.
-            SymbolButton(onClick = onInfo, modifier = Modifier.align(Alignment.CenterStart).then(track("Controls and features"))) { tint ->
-                Icon(PlayerIcons.Info, contentDescription = "Controls and features", tint = tint, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.height(20.dp))
+        val track = { name: String -> Modifier.onFocusChanged { if (it.isFocused) focusedName = name } }
+        // The video controls: large, on their own row, play/pause biggest with a ring.
+        Row(
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(36.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SymbolButton(onClick = { onSeekBy(-SEEK_STEP_MS) }, size = 68.dp, modifier = track("Back 30 seconds")) { tint ->
+                SeekGlyph(forward = false, tint = tint, size = 42.dp)
             }
-            Row(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SymbolButton(onClick = { onSeekBy(-SEEK_STEP_MS) }, modifier = track("Back 30 seconds")) { tint ->
-                    SeekGlyph(forward = false, tint = tint)
-                }
-                SymbolButton(
-                    onClick = {
-                        onTogglePause()
-                        focusedName = if (paused) "Pause video" else "Play video"
-                    },
-                    large = true,
-                    modifier = Modifier.focusRequester(playPause).then(track(if (paused) "Play video" else "Pause video")),
-                ) { tint ->
-                    Icon(
-                        if (paused) PlayerIcons.Play else PlayerIcons.Pause,
-                        contentDescription = if (paused) "Play video" else "Pause video",
-                        tint = tint,
-                        modifier = Modifier.size(34.dp),
-                    )
-                }
-                SymbolButton(onClick = { onSeekBy(SEEK_STEP_MS) }, modifier = track("Forward 30 seconds")) { tint ->
-                    SeekGlyph(forward = true, tint = tint)
-                }
-                if (hasNext) {
-                    // Not disabled while loading: a disabled button drops focus. playNext() ignores repeats.
-                    SymbolButton(onClick = onNext, modifier = track("Next video")) { tint ->
-                        Icon(PlayerIcons.SkipNext, contentDescription = "Next video", tint = tint, modifier = Modifier.size(28.dp))
-                    }
-                }
+            SymbolButton(
+                onClick = {
+                    onTogglePause()
+                    focusedName = if (paused) "Pause video" else "Play video"
+                },
+                size = 92.dp,
+                ring = true,
+                modifier = Modifier.focusRequester(playPause).then(track(if (paused) "Play video" else "Pause video")),
+            ) { tint ->
+                Icon(
+                    if (paused) PlayerIcons.Play else PlayerIcons.Pause,
+                    contentDescription = if (paused) "Play video" else "Pause video",
+                    tint = tint,
+                    modifier = Modifier.size(48.dp),
+                )
             }
-            Row(
-                modifier = Modifier.align(Alignment.CenterEnd),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SymbolButton(onClick = onSleepTimer, modifier = track(sleepLabel?.let { "Sleep timer: $it" } ?: "Sleep timer")) { tint ->
-                    Icon(PlayerIcons.Sleep, contentDescription = "Sleep timer", tint = if (sleepLabel != null && tint != Ink) Amber else tint, modifier = Modifier.size(22.dp))
-                }
-                if (onSaveScene != null) {
-                    SymbolButton(onClick = onSaveScene, modifier = track("Save as scene")) { tint ->
-                        Icon(PlayerIcons.SaveScene, contentDescription = "Save as scene", tint = tint, modifier = Modifier.size(24.dp))
-                    }
-                }
-                if (captionOn != null) {
-                    val name = if (captionOn) "Spotify caption: on" else "Spotify caption: off"
-                    // The hint line only updates on focus changes, so update it on press too.
-                    val click = {
-                        onToggleCaption()
-                        focusedName = if (captionOn) "Spotify caption: off" else "Spotify caption: on"
-                    }
-                    SymbolButton(onClick = click, modifier = track(name)) { tint ->
-                        Icon(
-                            if (captionOn) PlayerIcons.MusicNote else PlayerIcons.MusicOff,
-                            contentDescription = name,
-                            tint = tint,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-                SymbolButton(onClick = onBackToLibrary, modifier = track("Dashboard")) { tint ->
-                    Icon(PlayerIcons.Library, contentDescription = "Dashboard", tint = tint, modifier = Modifier.size(24.dp))
+            SymbolButton(onClick = { onSeekBy(SEEK_STEP_MS) }, size = 68.dp, modifier = track("Forward 30 seconds")) { tint ->
+                SeekGlyph(forward = true, tint = tint, size = 42.dp)
+            }
+            if (hasNext) {
+                // Not disabled while loading: a disabled button drops focus. playNext() ignores repeats.
+                SymbolButton(onClick = onNext, size = 68.dp, modifier = track("Next video")) { tint ->
+                    Icon(PlayerIcons.SkipNext, contentDescription = "Next video", tint = tint, modifier = Modifier.size(38.dp))
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(18.dp))
+        // Everything else: small, dimmer, gathered in a quiet pill below.
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .background(OverlayText.copy(alpha = 0.07f), RoundedCornerShape(28.dp))
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val small = 42.dp
+            val glyph = Modifier.size(20.dp)
+            SymbolButton(onClick = onInfo, size = small, restAlpha = UtilityAlpha, modifier = track("Controls and features")) { tint ->
+                Icon(PlayerIcons.Info, contentDescription = "Controls and features", tint = tint, modifier = glyph)
+            }
+            SymbolButton(onClick = onSleepTimer, size = small, restAlpha = UtilityAlpha, modifier = track(sleepLabel?.let { "Sleep timer: $it" } ?: "Sleep timer")) { tint ->
+                Icon(PlayerIcons.Sleep, contentDescription = "Sleep timer", tint = if (sleepLabel != null && tint != Ink) Amber else tint, modifier = glyph)
+            }
+            if (onSaveScene != null) {
+                SymbolButton(onClick = onSaveScene, size = small, restAlpha = UtilityAlpha, modifier = track("Save as scene")) { tint ->
+                    Icon(PlayerIcons.SaveScene, contentDescription = "Save as scene", tint = tint, modifier = glyph)
+                }
+            }
+            if (captionOn != null) {
+                val name = if (captionOn) "Spotify caption: on" else "Spotify caption: off"
+                // The hint line only updates on focus changes, so update it on press too.
+                val click = {
+                    onToggleCaption()
+                    focusedName = if (captionOn) "Spotify caption: off" else "Spotify caption: on"
+                }
+                SymbolButton(onClick = click, size = small, restAlpha = UtilityAlpha, modifier = track(name)) { tint ->
+                    Icon(if (captionOn) PlayerIcons.MusicNote else PlayerIcons.MusicOff, contentDescription = name, tint = tint, modifier = glyph)
+                }
+            }
+            SymbolButton(onClick = onBackToLibrary, size = small, restAlpha = UtilityAlpha, modifier = track("Dashboard")) { tint ->
+                Icon(PlayerIcons.Library, contentDescription = "Dashboard", tint = tint, modifier = glyph)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        // What the focused button does (the Info button explains everything else).
         Text(
-            busyText ?: focusedName ?: "",
+            busyText ?: focusedName ?: " ",
             style = MaterialTheme.typography.titleSmall,
             color = if (busyText != null) Amber else AmbienceTokens.HintText.copy(alpha = 0.8f),
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Left / Right on the slider: volume  ·  Back: hide  ·  The remote's play/pause controls Spotify",
-            style = MaterialTheme.typography.bodySmall,
-            color = OverlayText.copy(alpha = 0.45f),
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
     }
 }
+
+/** Resting glyph strength for the small utility buttons, quieter than the video controls. */
+private const val UtilityAlpha = 0.6f
 
 private val Ink = AmbiencePalette.Pine
 
@@ -236,7 +234,9 @@ private val Ink = AmbiencePalette.Pine
 private fun SymbolButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    large: Boolean = false,
+    size: Dp = 50.dp,
+    ring: Boolean = false,
+    restAlpha: Float = 0.9f,
     content: @Composable (tint: Color) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -244,31 +244,31 @@ private fun SymbolButton(
     val scale by animateFloatAsState(if (focused) 1.08f else 1f, label = "focusScale")
     Box(
         modifier = modifier
-            .size(if (large) 62.dp else 50.dp)
+            .size(size)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .background(if (focused) AmbienceTokens.FocusRing else Color.Transparent, CircleShape)
-            .border(1.dp, if (large && !focused) OverlayText.copy(alpha = 0.35f) else Color.Transparent, CircleShape)
+            .border(1.5.dp, if (ring && !focused) OverlayText.copy(alpha = 0.4f) else Color.Transparent, CircleShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        content(if (focused) Ink else OverlayText.copy(alpha = 0.85f))
+        content(if (focused) Ink else OverlayText.copy(alpha = restAlpha))
     }
 }
 
 /** Circular arrow with "30" inside: back (as drawn) or forward (mirrored arrow). */
 @Composable
-internal fun SeekGlyph(forward: Boolean, tint: Color) {
+internal fun SeekGlyph(forward: Boolean, tint: Color, size: Dp = 32.dp) {
     Box(contentAlignment = Alignment.Center) {
         Icon(
             PlayerIcons.Replay,
             contentDescription = if (forward) "Forward 30 seconds" else "Back 30 seconds",
             tint = tint,
-            modifier = Modifier.size(32.dp).graphicsLayer { scaleX = if (forward) -1f else 1f },
+            modifier = Modifier.size(size).graphicsLayer { scaleX = if (forward) -1f else 1f },
         )
-        Text("30", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = tint, modifier = Modifier.offset(y = 2.dp))
+        Text("30", fontSize = (size.value / 4).sp, fontWeight = FontWeight.Bold, color = tint, modifier = Modifier.offset(y = size / 16))
     }
 }
 

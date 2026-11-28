@@ -42,7 +42,8 @@ fun ControlsHelp(idleMinutes: Int, onDismiss: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HelpHeading("The remote, during playback")
-                KeyRow("OK", "Show these controls")
+                KeyRow("OK", "Show the controls")
+                KeyRow("Left / Right", "On the volume bar: ambience volume")
                 KeyRow("Up / Down", "Ambience volume in 5% steps (100% sits at music loudness)")
                 KeyRow("Back", "Hide the controls, then back to the dashboard; the scene keeps playing")
                 KeyRow("Play / pause", "Controls Spotify, never the video")
