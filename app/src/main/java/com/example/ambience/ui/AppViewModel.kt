@@ -21,7 +21,9 @@ import com.example.ambience.plex.PlexMedia
 import com.example.ambience.plex.PmsApi
 import com.example.ambience.plex.DecisionResponse
 import com.example.ambience.playback.DeviceCodecs
+import com.example.ambience.playback.FailureKind
 import com.example.ambience.playback.PlaybackAttempt
+import com.example.ambience.playback.PrepareResult
 import com.example.ambience.playback.PlaybackHolder
 import com.example.ambience.playback.PlaybackRequest
 import com.example.ambience.playback.StreamPlan
@@ -61,9 +63,15 @@ sealed interface UiState {
         val qr: ImageBitmap? = null,
         val expiresAtMs: Long = 0,
         val status: String? = null,
+        /** Why sign-in is needed again, e.g. the saved sign-in expired. */
+        val notice: String? = null,
     ) : UiState
 
-    data class Problem(val title: String, val detail: String) : UiState
+    data class Problem(
+        val title: String,
+        val detail: String,
+        val actions: List<ProblemAction> = listOf(ProblemAction.RETRY, ProblemAction.SIGN_OUT),
+    ) : UiState
 
     data class PickServer(
         val servers: List<PlexResource>,
@@ -91,7 +99,15 @@ sealed interface UiState {
         /** Short-lived message after selecting an item; [bannerId] changes each time. */
         val banner: String? = null,
         val bannerId: Int = 0,
+        /** ratingKey of the video last played from this library; the grid focuses it. */
+        val lastPlayedKey: String? = null,
     ) : UiState
+}
+
+enum class ProblemAction(val label: String) {
+    RETRY("Try again"),
+    CHANGE_SERVER("Choose another server"),
+    SIGN_OUT("Sign out"),
 }
 
 /**
@@ -218,73 +234,143 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * Plays [item]: loads its full metadata, decides direct play vs audio-only transcode
-     * ([StreamPlanner]), checks the server's transcode decision when needed, then opens the player.
-     */
+    /** Plays [item] from the grid: prepares it ([prepare]) and opens the player. */
     fun play(item: PlexMetadata) {
         val server = pms ?: return
+        val library = _state.value as? UiState.Library ?: return
         if (playJob?.isActive == true) return
         playJob = viewModelScope.launch {
             showBanner("Opening ${item.title}…")
-            val full = try {
-                server.metadata(item.ratingKey)
-            } catch (e: IOException) {
-                Log.w(TAG, "Fetching metadata for ${item.ratingKey} failed: ${e.message}")
-                null
-            }
-            if (full == null) {
-                showBanner("Couldn't load ${item.title} from ${server.connection.serverName}.")
-                return@launch
-            }
-            logItem(full)
-            val plan = withContext(Dispatchers.Default) { StreamPlanner.plan(full) }
-            Log.i(TAG, "Plan for '${full.title}': ${plan::class.simpleName} — ${plan.reason}")
-            val media = full.media.firstOrNull()
-            val videoLabel = listOfNotNull(media?.videoCodec?.uppercase(), media?.videoResolution?.let { if (it.endsWith("k")) it.uppercase() else "${it}p" }).joinToString(" ")
-            when (plan) {
-                is StreamPlan.Unplayable -> showBanner("Can't play ${full.title}: ${plan.reason}.")
-                is StreamPlan.DirectPlay -> {
-                    val url = server.directPlayUrl(plan.part)
-                    val headers = server.playbackHeaders()
-                    openPlayer(
-                        PlaybackRequest(full.title, "Direct play · $videoLabel · ${audioLabel(media)}") {
-                            PlaybackAttempt(url, headers, isHls = false)
-                        },
-                    )
-                }
-                is StreamPlan.TranscodeAudio -> {
-                    val firstSession = UUID.randomUUID().toString()
-                    val decision = try {
-                        server.transcodeDecision(full.ratingKey, firstSession)
-                    } catch (e: IOException) {
-                        Log.w(TAG, "Transcode decision failed: ${e.message}")
-                        showBanner("${server.connection.serverName} couldn't prepare ${full.title} (${e.message}).")
-                        return@launch
-                    }
-                    logDecision(decision)
-                    if ((decision.generalDecisionCode ?: 0) >= 2000) {
-                        showBanner("Plex can't convert ${full.title}: ${decision.generalDecisionText ?: "code ${decision.generalDecisionCode}"}")
-                        return@launch
-                    }
-                    var nextSession: String? = firstSession
-                    openPlayer(
-                        PlaybackRequest(full.title, "Audio converted to stereo AAC by Plex · $videoLabel") {
-                            // First attempt reuses the decision's session; retries start fresh ones.
-                            val session = nextSession ?: UUID.randomUUID().toString()
-                            nextSession = null
-                            PlaybackAttempt(
-                                url = server.transcodeStartUrl(full.ratingKey, session),
-                                headers = server.playbackHeaders(session),
-                                isHls = true,
-                                onRelease = { server.stopTranscode(session) },
-                            )
-                        },
-                    )
+            when (val result = prepare(server, library.section, library.items, item)) {
+                is PrepareResult.Ready -> openPlayer(result.request)
+                is PrepareResult.Failed -> when (result.kind) {
+                    FailureKind.SERVER_UNREACHABLE -> serverLost()
+                    FailureKind.AUTH -> authLost()
+                    FailureKind.OTHER -> showBanner(result.message)
                 }
             }
         }
     }
+
+    /** Called when the player closed because of a problem this screen has to deal with. */
+    private fun handlePlayerExit(problem: FailureKind) {
+        when (problem) {
+            FailureKind.SERVER_UNREACHABLE -> serverLost()
+            FailureKind.AUTH -> authLost()
+            FailureKind.OTHER -> Unit
+        }
+    }
+
+    /**
+     * Gets [item] ready to play: loads its full metadata, decides direct play vs audio-only
+     * transcode ([StreamPlanner]), checks the server's transcode decision when needed, and
+     * remembers it as this library's last-played video. The request's "next" walks [items].
+     */
+    private suspend fun prepare(
+        server: PmsApi,
+        section: LibrarySection,
+        items: List<PlexMetadata>,
+        item: PlexMetadata,
+    ): PrepareResult {
+        val serverName = server.connection.serverName
+        val full = try {
+            server.metadata(item.ratingKey)
+        } catch (e: PlexHttpException) {
+            Log.w(TAG, "Fetching metadata for ${item.ratingKey} failed: ${e.message}")
+            return httpFailure(e, "Couldn't load ${item.title}")
+        } catch (e: IOException) {
+            Log.w(TAG, "Fetching metadata for ${item.ratingKey} failed: ${e.message}")
+            return PrepareResult.Failed("Can't reach $serverName.", FailureKind.SERVER_UNREACHABLE)
+        } ?: return PrepareResult.Failed("${item.title} is no longer on $serverName.")
+
+        logItem(full)
+        val plan = withContext(Dispatchers.Default) { StreamPlanner.plan(full) }
+        Log.i(TAG, "Plan for '${full.title}': ${plan::class.simpleName} — ${plan.reason}")
+        val media = full.media.firstOrNull()
+        val videoLabel = listOfNotNull(media?.videoCodec?.uppercase(), media?.videoResolution?.let { if (it.endsWith("k")) it.uppercase() else "${it}p" }).joinToString(" ")
+        val next: suspend () -> PrepareResult = { prepareAfter(server, section, items, full.ratingKey) }
+
+        val request = when (plan) {
+            is StreamPlan.Unplayable -> return PrepareResult.Failed("Can't play ${full.title}: ${plan.reason}.")
+            is StreamPlan.DirectPlay -> {
+                val url = server.directPlayUrl(plan.part)
+                val headers = server.playbackHeaders()
+                PlaybackRequest(full.title, "Direct play · $videoLabel · ${audioLabel(media)}", full.ratingKey, next) {
+                    PlaybackAttempt(url, headers, isHls = false)
+                }
+            }
+            is StreamPlan.TranscodeAudio -> {
+                val firstSession = UUID.randomUUID().toString()
+                val decision = try {
+                    server.transcodeDecision(full.ratingKey, firstSession)
+                } catch (e: PlexHttpException) {
+                    Log.w(TAG, "Transcode decision failed: ${e.message}")
+                    return httpFailure(e, "$serverName couldn't prepare ${full.title}")
+                } catch (e: IOException) {
+                    Log.w(TAG, "Transcode decision failed: ${e.message}")
+                    return PrepareResult.Failed("Can't reach $serverName.", FailureKind.SERVER_UNREACHABLE)
+                }
+                logDecision(decision)
+                if ((decision.generalDecisionCode ?: 0) >= 2000) {
+                    return PrepareResult.Failed("Plex can't convert ${full.title}: ${decision.generalDecisionText ?: "code ${decision.generalDecisionCode}"}")
+                }
+                var nextSession: String? = firstSession
+                PlaybackRequest(full.title, "Audio converted to stereo AAC by Plex · $videoLabel", full.ratingKey, next) {
+                    // First attempt reuses the decision's session; retries start fresh ones.
+                    val session = nextSession ?: UUID.randomUUID().toString()
+                    nextSession = null
+                    PlaybackAttempt(
+                        url = server.transcodeStartUrl(full.ratingKey, session),
+                        headers = server.playbackHeaders(session),
+                        isHls = true,
+                        onRelease = { server.stopTranscode(session) },
+                    )
+                }
+            }
+        }
+
+        store.setLastPlayed(server.connection.serverId, section.key, full.ratingKey)
+        _state.update {
+            if (it is UiState.Library && it.section.key == section.key) it.copy(lastPlayedKey = full.ratingKey) else it
+        }
+        lastLibrary = lastLibrary?.takeIf { it.section.key == section.key }?.copy(lastPlayedKey = full.ratingKey) ?: lastLibrary
+        return PrepareResult.Ready(request)
+    }
+
+    /**
+     * "Next video": the first playable item after [afterKey] in grid order, wrapping around.
+     * Unplayable items are skipped (up to [MAX_NEXT_TRIES]); server or sign-in problems stop it.
+     */
+    private suspend fun prepareAfter(
+        server: PmsApi,
+        section: LibrarySection,
+        items: List<PlexMetadata>,
+        afterKey: String,
+    ): PrepareResult {
+        if (items.size < 2) return PrepareResult.Failed("This is the only video in ${section.title}.")
+        val start = items.indexOfFirst { it.ratingKey == afterKey }
+        var lastFailure: PrepareResult.Failed? = null
+        for (step in 1..minOf(items.size - 1, MAX_NEXT_TRIES)) {
+            val candidate = items[(start + step).mod(items.size)]
+            if (candidate.ratingKey == afterKey) continue
+            when (val result = prepare(server, section, items, candidate)) {
+                is PrepareResult.Ready -> return result
+                is PrepareResult.Failed -> {
+                    if (result.kind != FailureKind.OTHER) return result
+                    Log.i(TAG, "Next video: skipping '${candidate.title}': ${result.message}")
+                    lastFailure = result
+                }
+            }
+        }
+        return lastFailure ?: PrepareResult.Failed("No other playable video in ${section.title}.")
+    }
+
+    private fun httpFailure(e: PlexHttpException, what: String): PrepareResult.Failed =
+        if (e.code == 401) {
+            PrepareResult.Failed("Your Plex sign-in has expired.", FailureKind.AUTH)
+        } else {
+            PrepareResult.Failed("$what (HTTP ${e.code}).")
+        }
 
     /** The Phase 0 sample, kept for quick audio-mixing checks. */
     fun playTestVideo() {
@@ -321,6 +407,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             signInPaused = false
             runFlow { signIn() }
         }
+        PlaybackHolder.exitProblem?.let {
+            PlaybackHolder.exitProblem = null
+            handlePlayerExit(it)
+        }
+    }
+
+    /** The server stopped answering: say so, and offer to reconnect or pick another server. */
+    private fun serverLost() {
+        rememberLibraryView()
+        runFlow { serverUnreachable(current?.serverName ?: "your Plex server", offline = false) }
+    }
+
+    /** A server or plex.tv call returned 401: refresh the sign-in, or re-link if that fails. */
+    private fun authLost() {
+        rememberLibraryView()
+        runFlow { reauthenticate() }
+    }
+
+    private suspend fun reauthenticate() {
+        Log.i(TAG, "Plex rejected the sign-in (401); refreshing it")
+        _state.value = UiState.Loading("Refreshing your Plex sign-in…")
+        val token = refresh() ?: return
+        afterSignIn(token)
     }
 
     // ---- Flows --------------------------------------------------------------------------
@@ -366,7 +475,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     e.code == 401 -> {
                         Log.i(TAG, "Plex rejected the stored token (401); signing in again")
                         discardAuth()
-                        signIn()
+                        signIn(SIGN_IN_EXPIRED)
                         return null
                     }
                     else -> {
@@ -395,7 +504,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Log.w(TAG, "Plex token refresh failed: ${e.message}")
         if (e.code == 401 || e.code == 422) {
             discardAuth()
-            signIn()
+            signIn(SIGN_IN_EXPIRED)
         } else {
             problem("Plex sign-in refresh failed", "plex.tv answered with HTTP ${e.code}. Try again in a moment.")
         }
@@ -407,9 +516,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** PIN loop: show a code, poll every few seconds, get a new PIN when it expires. */
-    private suspend fun signIn() {
+    private suspend fun signIn(notice: String? = null) {
         while (true) {
-            _state.value = UiState.SignIn(status = "Getting a code…")
+            _state.value = UiState.SignIn(status = "Getting a code…", notice = notice)
             val pin = try {
                 api.createPin(deviceKey.publicJwk())
             } catch (e: PlexHttpException) {
@@ -424,7 +533,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             val expiresAt = System.currentTimeMillis() + (pin.expiresIn ?: 900) * 1000L
             Log.i(TAG, "PIN ${pin.code} created (id ${pin.id}), expires in ${pin.expiresIn}s")
-            _state.value = UiState.SignIn(code = pin.code, expiresAtMs = expiresAt, status = "Waiting for you to enter the code…")
+            _state.value = UiState.SignIn(code = pin.code, expiresAtMs = expiresAt, status = "Waiting for you to enter the code…", notice = notice)
             pin.qr?.let { loadQr(it, pin.code) }
 
             var pause = POLL_INTERVAL_MS
@@ -485,7 +594,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (saved == null) return showPicker()
         _state.value = UiState.Loading("Connecting to ${saved.name}…")
         val connection = connector.connect(saved, token)
-        if (connection != null) openServer(connection) else showPicker(error = unreachableMessage(saved))
+        if (connection != null) openServer(connection) else serverUnreachable(saved.name, offline = !saved.presence)
+    }
+
+    private fun serverUnreachable(name: String, offline: Boolean) {
+        Log.w(TAG, "Server '$name' unreachable (plex.tv presence: ${if (offline) "offline" else "online/unknown"})")
+        problem(
+            title = "Can't reach $name",
+            detail = (if (offline) "plex.tv reports the server as offline. " else "The Plex server isn't answering. ") +
+                "Check that it's switched on and connected to the network, then try again.",
+            actions = listOf(ProblemAction.RETRY, ProblemAction.CHANGE_SERVER, ProblemAction.SIGN_OUT),
+        )
     }
 
     private suspend fun loadServers(token: String): Boolean = try {
@@ -496,7 +615,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Log.w(TAG, "Listing servers failed: ${e.message}")
         if (e.code == 401) {
             discardAuth()
-            signIn()
+            signIn(SIGN_IN_EXPIRED)
         } else {
             problem("Couldn't list your Plex servers", "plex.tv answered with HTTP ${e.code}.")
         }
@@ -527,11 +646,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         true
     } catch (e: PlexHttpException) {
         Log.w(TAG, "Listing libraries failed: ${e.message}")
-        problem("Couldn't load libraries", "${server.connection.serverName} answered with HTTP ${e.code}.")
+        if (e.code == 401) {
+            reauthenticate()
+        } else {
+            problem("Couldn't load libraries", "${server.connection.serverName} answered with HTTP ${e.code}.")
+        }
         false
     } catch (e: IOException) {
         Log.w(TAG, "Listing libraries failed: ${e.message}")
-        problem("Can't reach ${server.connection.serverName}", "Check that the server is running, then try again.")
+        serverUnreachable(server.connection.serverName, offline = false)
         false
     }
 
@@ -554,6 +677,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             userName = userName,
             section = section,
             thumbs = Thumbnails(connection.uri, connection.serverId, connection.accessToken),
+            lastPlayedKey = store.lastPlayed(connection.serverId, section.key),
         )
         _state.value = initial
         val items = ArrayList<PlexMetadata>()
@@ -564,6 +688,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 server.itemsPage(section, start = items.size, size = PAGE_SIZE)
             } catch (e: IOException) {
                 Log.w(TAG, "Loading '${section.title}' failed at item ${items.size}: ${e.message}")
+                if (e is PlexHttpException && e.code == 401) return reauthenticate()
+                if (items.isEmpty() && e !is PlexHttpException) return serverUnreachable(connection.serverName, offline = false)
                 error = "Couldn't load ${if (items.isEmpty()) "this library" else "all items"} from ${connection.serverName}."
                 break
             }
@@ -661,8 +787,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun problem(title: String, detail: String) {
-        _state.value = UiState.Problem(title, detail)
+    private fun problem(
+        title: String,
+        detail: String,
+        actions: List<ProblemAction> = listOf(ProblemAction.RETRY, ProblemAction.SIGN_OUT),
+    ) {
+        _state.value = UiState.Problem(title, detail, actions)
     }
 
     private fun setSignInStatus(status: String) {
@@ -724,6 +854,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val HEARTBEAT_EVERY = 10
         /** Refresh when less than 2 days of the 7-day JWT remain. */
         const val REFRESH_AHEAD_SECONDS = 2 * 24 * 3600L
+        /** "Next video" gives up after skipping this many unplayable items in a row. */
+        const val MAX_NEXT_TRIES = 10
+        const val SIGN_IN_EXPIRED = "Your Plex sign-in has expired or was revoked. Link this device again to keep watching."
     }
 }
 

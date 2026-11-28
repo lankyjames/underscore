@@ -1,0 +1,34 @@
+package com.example.ambience.ui
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+/**
+ * Player symbols, using the path data of the standard Material icons (Apache 2.0) so we
+ * don't pull in the whole material-icons-extended library for five glyphs.
+ */
+object PlayerIcons {
+    val Play = icon("Play", "M8,5v14l11,-7z")
+    val Pause = icon("Pause", "M6,19h4V5H6v14zM14,5v14h4V5h-4z")
+    val SkipNext = icon("Next", "M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z")
+
+    /** Circular arrow (Material "Replay"); mirrored for forward, with "30" drawn on top. */
+    val Replay = icon(
+        "Replay",
+        "M12,5V1L7,6l5,5V7c3.31,0 6,2.69 6,6s-2.69,6 -6,6 -6,-2.69 -6,-6H4c0,4.42 3.58,8 8,8s8,-3.58 8,-8 -3.58,-8 -8,-8z",
+    )
+
+    /** Material "Apps" grid, for "Back to library". */
+    val Library = icon(
+        "Library",
+        "M4,8h4V4H4v4zM10,20h4v-4h-4v4zM4,20h4v-4H4v4zM4,14h4v-4H4v4zM10,14h4v-4h-4v4zM16,4v4h4V4h-4zM10,8h4V4h-4v4zM16,14h4v-4h-4v4zM16,20h4v-4h-4v4z",
+    )
+
+    private fun icon(name: String, path: String): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+            .addPath(pathData = addPathNodes(path), fill = SolidColor(Color.White))
+            .build()
+}

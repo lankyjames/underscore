@@ -66,6 +66,10 @@ fun SignInScreen(state: UiState.SignIn) {
     ) {
         Column(Modifier.weight(1f)) {
             Text("Sign in to Plex", style = MaterialTheme.typography.displaySmall)
+            state.notice?.let {
+                Spacer(Modifier.height(12.dp))
+                Text(it, style = MaterialTheme.typography.titleMedium, color = PlexAccent)
+            }
             Spacer(Modifier.height(32.dp))
             Text("1.  On your phone or computer, go to", style = MaterialTheme.typography.titleLarge)
             Text("plex.tv/link", style = MaterialTheme.typography.displaySmall, color = PlexAccent)
@@ -220,17 +224,22 @@ fun LibraryPickerScreen(
 }
 
 @Composable
-fun ProblemScreen(state: UiState.Problem, onRetry: () -> Unit, onSignOut: () -> Unit) {
-    val retry = remember { FocusRequester() }
+fun ProblemScreen(state: UiState.Problem, onAction: (ProblemAction) -> Unit) {
+    val first = remember { FocusRequester() }
     Column(Modifier.fillMaxSize().then(ScreenPadding), verticalArrangement = Arrangement.Center) {
         Text(state.title, style = MaterialTheme.typography.displaySmall)
         Spacer(Modifier.height(12.dp))
-        Text(state.detail, style = MaterialTheme.typography.titleLarge)
+        Text(state.detail, style = MaterialTheme.typography.titleLarge, modifier = Modifier.width(1000.dp))
         Spacer(Modifier.height(40.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Button(onClick = onRetry, modifier = Modifier.focusRequester(retry)) { Text("Try again") }
-            OutlinedButton(onClick = onSignOut) { Text("Sign out") }
+            state.actions.forEachIndexed { index, action ->
+                if (index == 0) {
+                    Button(onClick = { onAction(action) }, modifier = Modifier.focusRequester(first)) { Text(action.label) }
+                } else {
+                    OutlinedButton(onClick = { onAction(action) }) { Text(action.label) }
+                }
+            }
         }
     }
-    LaunchedEffect(state) { runCatching { retry.requestFocus() } }
+    LaunchedEffect(state) { runCatching { first.requestFocus() } }
 }

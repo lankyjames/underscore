@@ -30,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,6 +58,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
+import com.example.ambience.BuildConfig
 import com.example.ambience.plex.PlexMetadata
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -94,7 +96,11 @@ fun LibraryScreen(
     val gridState = rememberLazyGridState()
     val firstItem = remember { FocusRequester() }
     val libraryButton = remember { FocusRequester() }
+    val lastPlayedCard = remember { FocusRequester() }
     var initialFocusDone by rememberSaveable(state.section.key) { mutableStateOf(false) }
+    // Card to focus once it's loaded: the last-played video, and again whenever that changes
+    // (e.g. after "Next video" in the player).
+    var pendingFocusKey by remember(state.section.key, state.lastPlayedKey) { mutableStateOf(state.lastPlayedKey) }
     val posters = state.section.usesPosters
 
     Column(Modifier.fillMaxSize()) {
@@ -119,7 +125,8 @@ fun LibraryScreen(
                 val small = ButtonDefaults.ContentPadding
                 OutlinedButton(onClick = onChangeLibrary, modifier = Modifier.focusRequester(libraryButton), contentPadding = small) { Text("Libraries") }
                 OutlinedButton(onClick = onChangeServer, contentPadding = small) { Text("Server") }
-                OutlinedButton(onClick = onPlayTest, contentPadding = small) { Text("Test video") }
+                // The Phase 0 sample clip, for quick audio-mixing checks during development.
+                if (BuildConfig.DEBUG) OutlinedButton(onClick = onPlayTest, contentPadding = small) { Text("Test video") }
                 OutlinedButton(onClick = onSignOut, contentPadding = small) { Text("Sign out") }
             }
         }
@@ -145,8 +152,11 @@ fun LibraryScreen(
                                 thumbs = state.thumbs,
                                 posters = posters,
                                 showEpisodeInfo = state.section.type == "show",
+                                lastPlayed = item.ratingKey == state.lastPlayedKey,
                                 onClick = { onSelect(item) },
-                                modifier = if (index == 0) Modifier.focusRequester(firstItem) else Modifier,
+                                modifier = Modifier
+                                    .then(if (index == 0) Modifier.focusRequester(firstItem) else Modifier)
+                                    .then(if (item.ratingKey == pendingFocusKey) Modifier.focusRequester(lastPlayedCard) else Modifier),
                             )
                         }
                     }
@@ -157,15 +167,34 @@ fun LibraryScreen(
         }
     }
 
-    // First time this library shows items, focus the first card; if it's empty, the Libraries button.
-    LaunchedEffect(state.items.isNotEmpty(), state.loading) {
-        if (initialFocusDone) return@LaunchedEffect
-        if (state.items.isNotEmpty()) {
-            runCatching { firstItem.requestFocus() }.onSuccess { initialFocusDone = true }
-        } else if (!state.loading) {
-            runCatching { libraryButton.requestFocus() }.onSuccess { initialFocusDone = true }
+    // Focus the last-played card as soon as it has loaded. Until then (or without one), the
+    // first card; in an empty library, the Libraries button.
+    LaunchedEffect(pendingFocusKey, state.items.size, state.loading) {
+        val key = pendingFocusKey
+        val index = if (key == null) -1 else state.items.indexOfFirst { it.ratingKey == key }
+        when {
+            index >= 0 -> {
+                if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) gridState.scrollToItem(index)
+                if (focusWhenReady(lastPlayedCard)) {
+                    pendingFocusKey = null
+                    initialFocusDone = true
+                }
+            }
+            initialFocusDone -> Unit
+            state.items.isNotEmpty() -> if (focusWhenReady(firstItem)) initialFocusDone = true
+            !state.loading -> if (focusWhenReady(libraryButton)) initialFocusDone = true
         }
+        if (key != null && index < 0 && !state.loading) pendingFocusKey = null
     }
+}
+
+/** Requests focus, retrying for a few frames while a just-scrolled card is being composed. */
+private suspend fun focusWhenReady(requester: FocusRequester): Boolean {
+    repeat(10) {
+        if (runCatching { requester.requestFocus() }.getOrDefault(false)) return true
+        withFrameNanos { }
+    }
+    return false
 }
 
 @Composable
@@ -174,6 +203,7 @@ private fun MediaCard(
     thumbs: Thumbnails,
     posters: Boolean,
     showEpisodeInfo: Boolean,
+    lastPlayed: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -209,6 +239,18 @@ private fun MediaCard(
                     AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 } else {
                     Text(item.title, modifier = Modifier.align(Alignment.Center).padding(12.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                if (lastPlayed) {
+                    Text(
+                        "Last played",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp)
+                            .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
                 }
             }
         }

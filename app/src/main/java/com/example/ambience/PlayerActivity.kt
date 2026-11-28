@@ -11,30 +11,33 @@ import androidx.annotation.OptIn
 import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.lifecycle.lifecycleScope
+import androidx.media3.datasource.HttpDataSource
+import com.example.ambience.playback.FailureKind
+import com.example.ambience.playback.PrepareResult
+import com.example.ambience.playback.VolumeCurve
+import com.example.ambience.ui.InfoOverlay
+import com.example.ambience.ui.PlaybackOverlay
+import com.example.ambience.ui.PlayerErrorPanel
+import com.example.ambience.ui.StatusNote
+import com.example.ambience.ui.VolumeToast
+import androidx.tv.material3.darkColorScheme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -60,50 +63,61 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.ui.compose.ContentFrame
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
-import kotlinx.coroutines.delay
 
 /**
  * Full-screen looping player for one [PlaybackRequest] (a Plex video or the test clip),
  * with the Phase 0 audio setup so it mixes with Spotify.
  *
  * The player never requests audio focus, so starting it does not tell Spotify to pause,
- * and Spotify taking focus later does not pause this player.
+ * and Spotify taking focus later does not pause this player. There is no MediaSession and
+ * the media keys are left alone, so the remote's play/pause keeps controlling Spotify.
  *
- * D-pad up/down changes only this app's volume (ExoPlayer's software gain on its own
- * AudioTrack); Spotify's level is untouched. The remote's volume keys still change the
- * system/TV volume, which affects both.
+ * Remote, overlay hidden: Up/Down = quick ambience volume, OK = overlay, Back = library.
+ * Overlay ([PlaybackOverlay]): volume slider, "Next video", "Back to library"; Back hides it.
  */
-/** Most the in-app volume can boost a quiet source above its own level (at 200%). */
-private const val MAX_BOOST_DB = 12f
-
 @OptIn(UnstableApi::class)
 class PlayerActivity : ComponentActivity() {
 
     private var player by mutableStateOf<ExoPlayer?>(null)
-    private var volumePercent by mutableIntStateOf(DEFAULT_VOLUME_PERCENT)
-    private var request: PlaybackRequest? = null
+    private var volumePercent by mutableIntStateOf(VolumeCurve.DEFAULT_PERCENT)
+    private var request by mutableStateOf<PlaybackRequest?>(null)
     private var boostLimiter: BoostLimiter? = null
     private var attempt: PlaybackAttempt? = null
     private var consecutiveFailures = 0
     private var started = false
+    private var nextJob: Job? = null
     private val handler = Handler(Looper.getMainLooper())
 
-    /** Title card shown for a few seconds when playback starts. */
+    private var overlayVisible by mutableStateOf(false)
+    /** Paused from the overlay's "Pause video" button (never by the remote's media keys). */
+    private var videoPaused by mutableStateOf(false)
+    /** "Loading next video…" while the next one is prepared. */
+    private var busyText by mutableStateOf<String?>(null)
+    /** "Reconnecting…" while retrying after an error. */
+    private var statusText by mutableStateOf<String?>(null)
+    private var error by mutableStateOf<PlayerError?>(null)
+
+    /** Title card shown for a few seconds when playback starts; also short notices. */
     private var infoText by mutableStateOf<String?>(null)
     private var infoShownCount by mutableIntStateOf(0)
 
-    /** Incremented on every volume change so the overlay restarts its hide timer. */
+    /** Incremented on every quick volume change so the toast restarts its hide timer. */
     private var volumeChangeCount by mutableIntStateOf(0)
 
     private val prefs by lazy { getSharedPreferences(PREFS_NAME, MODE_PRIVATE) }
 
+    private data class PlayerError(val title: String, val detail: String, val kind: FailureKind)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        volumePercent = prefs.getInt(KEY_VOLUME_PERCENT, DEFAULT_VOLUME_PERCENT)
+        volumePercent = VolumeCurve.clamp(prefs.getInt(KEY_VOLUME_PERCENT, VolumeCurve.DEFAULT_PERCENT))
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                // Back hides the overlay first; with an error showing, it leaves for the library.
+                BackHandler(enabled = overlayVisible && error == null) { overlayVisible = false }
+                BackHandler(enabled = error != null) { backToLibrary() }
+
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
                     ContentFrame(player = player, modifier = Modifier.fillMaxSize())
                     InfoOverlay(
@@ -111,16 +125,51 @@ class PlayerActivity : ComponentActivity() {
                         shownCount = infoShownCount,
                         modifier = Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 40.dp),
                     )
-                    VolumeOverlay(
-                        percent = volumePercent,
-                        changeCount = volumeChangeCount,
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp),
+                    StatusNote(
+                        statusText ?: if (videoPaused && !overlayVisible) "Video paused  ·  OK for controls" else null,
+                        Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 40.dp),
                     )
+                    if (!overlayVisible) {
+                        VolumeToast(
+                            percent = volumePercent,
+                            changeCount = volumeChangeCount,
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp),
+                        )
+                    }
+                    val current = request
+                    if (overlayVisible && error == null && current != null) {
+                        PlaybackOverlay(
+                            title = current.title,
+                            description = current.description,
+                            player = player,
+                            paused = videoPaused,
+                            volumePercent = volumePercent,
+                            busyText = busyText,
+                            hasNext = current.next != null,
+                            onVolumeStep = { setVideoVolume(volumePercent + it) },
+                            onTogglePause = ::togglePause,
+                            onSeekBy = ::seekBy,
+                            onNext = ::playNext,
+                            onBackToLibrary = ::backToLibrary,
+                            onTimeout = { overlayVisible = false },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
+                    error?.let {
+                        PlayerErrorPanel(
+                            title = it.title,
+                            detail = it.detail,
+                            onRetry = ::retryNow,
+                            onBackToLibrary = ::backToLibrary,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
                 }
             }
         }
     }
 
+    /** Only reached for keys the overlay/error panel didn't handle (or when they're hidden). */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         // Debug builds only: jump to 15 s before the end to test looping without waiting hours.
         // (Play/pause keys are left alone so they keep controlling Spotify.)
@@ -131,9 +180,18 @@ class PlayerActivity : ComponentActivity() {
             }
             return true
         }
-        // Fires for the initial press and for auto-repeat while the button is held.
+        val panelOpen = overlayVisible || error != null
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_MENU -> {
+                if (!panelOpen) overlayVisible = true
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> return true
+        }
+        // Up/Down: quick volume while nothing is open (fires again on auto-repeat while held).
+        // With a panel open, an Up/Down that found nowhere to move focus is just swallowed.
         val step = volumeStepFor(keyCode) ?: return super.onKeyDown(keyCode, event)
-        setVideoVolume(volumePercent + step)
+        if (!panelOpen) setVideoVolume(volumePercent + step)
         return true
     }
 
@@ -141,18 +199,33 @@ class PlayerActivity : ComponentActivity() {
         volumeStepFor(keyCode) != null || super.onKeyUp(keyCode, event)
 
     private fun volumeStepFor(keyCode: Int): Int? = when (keyCode) {
-        KeyEvent.KEYCODE_DPAD_UP -> VOLUME_STEP_PERCENT
-        KeyEvent.KEYCODE_DPAD_DOWN -> -VOLUME_STEP_PERCENT
+        KeyEvent.KEYCODE_DPAD_UP -> VolumeCurve.STEP_PERCENT
+        KeyEvent.KEYCODE_DPAD_DOWN -> -VolumeCurve.STEP_PERCENT
         else -> null
     }
 
     private fun setVideoVolume(percent: Int) {
-        volumePercent = percent.coerceIn(0, MAX_VOLUME_PERCENT)
-        player?.volume = gainFor(volumePercent)
-        boostLimiter?.gain = boostFor(volumePercent)
+        volumePercent = VolumeCurve.clamp(percent)
+        player?.volume = VolumeCurve.gainFor(volumePercent)
+        boostLimiter?.gain = VolumeCurve.boostFor(volumePercent)
         prefs.edit { putInt(KEY_VOLUME_PERCENT, volumePercent) }
         volumeChangeCount++
-        Log.i(TAG, "Video volume $volumePercent% (gain=${"%.3f".format(gainFor(volumePercent))}, boost=${"%.1f".format(boostDb(volumePercent))} dB)")
+        Log.i(TAG, "Video volume $volumePercent% (gain=${"%.3f".format(VolumeCurve.gainFor(volumePercent))}, boost=${"%.1f".format(VolumeCurve.boostDb(volumePercent))} dB)")
+    }
+
+    private fun togglePause() {
+        videoPaused = !videoPaused
+        player?.playWhenReady = !videoPaused
+        Log.i(TAG, if (videoPaused) "Video paused from the overlay" else "Video resumed from the overlay")
+    }
+
+    /** Relative seek, kept inside the video (seeking past the end would just loop). */
+    private fun seekBy(deltaMs: Long) {
+        val p = player ?: return
+        val duration = p.duration.takeIf { it > 0 } ?: return
+        val target = (p.currentPosition + deltaMs).coerceIn(0, (duration - 1_000).coerceAtLeast(0))
+        p.seekTo(target)
+        Log.i(TAG, "Seek ${if (deltaMs > 0) "+" else ""}${deltaMs / 1000}s to ${target / 1000}s")
     }
 
     override fun onStart() {
@@ -163,12 +236,8 @@ class PlayerActivity : ComponentActivity() {
             finish()
             return
         }
-        request = current
         started = true
-        consecutiveFailures = 0
-        startAttempt(current)
-        infoText = "${current.title}\n${current.description}"
-        infoShownCount++
+        play(current)
     }
 
     override fun onStop() {
@@ -176,6 +245,23 @@ class PlayerActivity : ComponentActivity() {
         handler.removeCallbacksAndMessages(null)
         releasePlayer()
         super.onStop()
+    }
+
+    /** Starts [next] from scratch and shows its title card. */
+    private fun play(next: PlaybackRequest) {
+        releasePlayer()
+        request = next
+        videoPaused = false
+        error = null
+        statusText = null
+        consecutiveFailures = 0
+        startAttempt(next)
+        showInfo("${next.title}\n${next.description}")
+    }
+
+    private fun showInfo(text: String) {
+        infoText = text
+        infoShownCount++
     }
 
     private fun startAttempt(request: PlaybackRequest) {
@@ -193,19 +279,82 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /**
-     * Ambience runs for hours, so a network blip or an expired transcode session shouldn't end
-     * it: retry with a fresh attempt (a new transcode session) a few times before giving up.
+     * "Next video": the current one keeps playing while the next is prepared (metadata,
+     * stream choice, transcode decision), then playback switches over.
      */
-    private fun onPlaybackFailed(error: PlaybackException) {
+    private fun playNext() {
+        val prepareNext = request?.next ?: return
+        if (nextJob?.isActive == true) return
+        busyText = "Loading next video…"
+        nextJob = lifecycleScope.launch {
+            val result = prepareNext()
+            busyText = null
+            when (result) {
+                is PrepareResult.Ready -> {
+                    Log.i(TAG, "Next video: '${result.request.title}'")
+                    PlaybackHolder.request = result.request
+                    overlayVisible = false
+                    // If the app went to the background meanwhile, onStart plays it on return.
+                    if (started) play(result.request)
+                }
+                is PrepareResult.Failed -> when (result.kind) {
+                    FailureKind.AUTH -> leaveWithProblem(FailureKind.AUTH)
+                    FailureKind.SERVER_UNREACHABLE -> showInfo("Can't load the next video: ${result.message}")
+                    FailureKind.OTHER -> showInfo(result.message)
+                }
+            }
+        }
+    }
+
+    private fun backToLibrary() {
+        // A connection error the user gave up on: the library shows the "can't reach server" screen.
+        error?.takeIf { it.kind == FailureKind.SERVER_UNREACHABLE }?.let { PlaybackHolder.exitProblem = it.kind }
+        finish()
+    }
+
+    private fun leaveWithProblem(kind: FailureKind) {
+        PlaybackHolder.exitProblem = kind
+        finish()
+    }
+
+    private fun retryNow() {
+        val current = request ?: return
+        Log.i(TAG, "Retrying '${current.title}' after an error")
+        play(current)
+    }
+
+    /**
+     * Ambience runs for hours, so a network blip or an expired transcode session shouldn't end
+     * it: retry with a fresh attempt (a new transcode session) a few times before showing an
+     * error. A 401 means the sign-in expired: back to the library, which refreshes or re-links.
+     */
+    private fun onPlaybackFailed(e: PlaybackException) {
+        val kind = classify(e)
+        if (kind == FailureKind.AUTH) {
+            Log.w(TAG, "Plex rejected the media request (401); returning to the library to refresh sign-in")
+            leaveWithProblem(FailureKind.AUTH)
+            return
+        }
         consecutiveFailures++
         if (consecutiveFailures > MAX_RETRIES) {
-            Log.e(TAG, "Giving up after $MAX_RETRIES retries: ${error.errorCodeName}")
-            infoText = "Playback stopped: ${error.errorCodeName}\nPress Back to return to the library."
-            infoShownCount++
+            Log.e(TAG, "Giving up after $MAX_RETRIES retries: ${e.errorCodeName}")
+            statusText = null
+            overlayVisible = false
+            releasePlayer()
+            error = if (kind == FailureKind.SERVER_UNREACHABLE) {
+                PlayerError(
+                    "Lost connection to the Plex server",
+                    "The server stopped answering. Check that it's switched on and the network is working.",
+                    kind,
+                )
+            } else {
+                PlayerError("This video stopped playing", "Playback failed (${e.errorCodeName}).", kind)
+            }
             return
         }
         val delayMs = 3_000L * consecutiveFailures
-        Log.w(TAG, "Playback failed (${error.errorCodeName}); retry $consecutiveFailures/$MAX_RETRIES in ${delayMs / 1000}s")
+        Log.w(TAG, "Playback failed (${e.errorCodeName}); retry $consecutiveFailures/$MAX_RETRIES in ${delayMs / 1000}s")
+        statusText = "Reconnecting…  ($consecutiveFailures/$MAX_RETRIES)"
         handler.postDelayed({
             val current = request
             if (started && current != null) {
@@ -213,6 +362,18 @@ class PlayerActivity : ComponentActivity() {
                 startAttempt(current)
             }
         }, delayMs)
+    }
+
+    private fun classify(e: PlaybackException): FailureKind {
+        val http = generateSequence(e.cause) { it.cause }
+            .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+            .firstOrNull()
+        return when {
+            http?.responseCode == 401 -> FailureKind.AUTH
+            e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> FailureKind.SERVER_UNREACHABLE
+            else -> FailureKind.OTHER
+        }
     }
 
     private fun buildPlayer(attempt: PlaybackAttempt): ExoPlayer {
@@ -227,7 +388,7 @@ class PlayerActivity : ComponentActivity() {
                     arrayOf(
                         TeeAudioProcessor(AudioLevelMeter("source")),
                         BoostLimiter().also {
-                            it.gain = boostFor(volumePercent)
+                            it.gain = VolumeCurve.boostFor(volumePercent)
                             boostLimiter = it
                         },
                         // After the boost, before ExoPlayer's 0-100% volume is applied.
@@ -272,10 +433,13 @@ class PlayerActivity : ComponentActivity() {
                     override fun onPlayerError(error: PlaybackException) = onPlaybackFailed(error)
 
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
-                        if (isPlaying) consecutiveFailures = 0
+                        if (isPlaying) {
+                            consecutiveFailures = 0
+                            statusText = null
+                        }
                     }
                 })
-                volume = gainFor(volumePercent)
+                volume = VolumeCurve.gainFor(volumePercent)
                 repeatMode = Player.REPEAT_MODE_ONE
                 setMediaItem(
                     MediaItem.Builder()
@@ -284,7 +448,7 @@ class PlayerActivity : ComponentActivity() {
                         .build(),
                 )
                 prepare()
-                playWhenReady = true
+                playWhenReady = !videoPaused
             }
     }
 
@@ -385,77 +549,6 @@ class PlayerActivity : ComponentActivity() {
 
         const val PREFS_NAME = "poc"
         const val KEY_VOLUME_PERCENT = "video_volume_percent"
-        const val DEFAULT_VOLUME_PERCENT = 100
-        /** 100% = the file's own level; above that the limiter boosts, up to [MAX_BOOST_DB]. */
-        const val MAX_VOLUME_PERCENT = 200
-        const val VOLUME_STEP_PERCENT = 5
         const val MAX_RETRIES = 5
-
-        /**
-         * Maps the 0-100 slider to ExoPlayer's linear amplitude gain. Squaring makes equal
-         * steps sound roughly equal, instead of the top half barely changing loudness.
-         */
-        fun gainFor(percent: Int): Float = (percent.coerceAtMost(100) / 100f).let { it * it }
-
-        /** 100→200% maps linearly in dB to 0→+12 dB of limited boost. */
-        fun boostDb(percent: Int): Float = (percent - 100).coerceAtLeast(0) / 100f * MAX_BOOST_DB
-
-        fun boostFor(percent: Int): Float = Math.pow(10.0, boostDb(percent) / 20.0).toFloat()
     }
-}
-
-@Composable
-private fun VolumeOverlay(percent: Int, changeCount: Int, modifier: Modifier = Modifier) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(changeCount) {
-        if (changeCount == 0) return@LaunchedEffect
-        visible = true
-        delay(2_000)
-        visible = false
-    }
-    if (!visible) return
-
-    Column(
-        modifier = modifier
-            .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 28.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        val boost = if (percent > 100) "  (+${"%.1f".format((percent - 100) / 100f * MAX_BOOST_DB)} dB boost)" else ""
-        Text(text = "Video volume  $percent%$boost", color = Color.White, fontSize = 20.sp)
-        Spacer(Modifier.height(12.dp))
-        Box(
-            Modifier
-                .width(320.dp)
-                .height(6.dp)
-                .background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(3.dp)),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(percent / 200f)
-                    .background(Color.White, RoundedCornerShape(3.dp)),
-            )
-        }
-    }
-}
-
-@Composable
-private fun InfoOverlay(text: String?, shownCount: Int, modifier: Modifier = Modifier) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(shownCount) {
-        if (shownCount == 0) return@LaunchedEffect
-        visible = true
-        delay(5_000)
-        visible = false
-    }
-    if (!visible || text == null) return
-    Text(
-        text = text,
-        color = Color.White,
-        fontSize = 20.sp,
-        modifier = modifier
-            .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-    )
 }

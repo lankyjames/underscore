@@ -11,6 +11,50 @@ The Plex app can't do this: it takes Android's audio focus and pauses whenever S
 - **[PROMPTS.md](PROMPTS.md)** — phase-by-phase prompts for building the app with Claude Code
 - **[PROGRESS.md](PROGRESS.md)** — current status, decisions and log
 
+## Using it
+
+1. Open **Ambience Player** from the Shield's home screen (Apps row or "See all apps").
+2. The first time, sign in: go to **plex.tv/link** on your phone and enter the code on screen (or scan the QR code). Then pick your server and library. The app remembers all three.
+3. Pick a video in the grid. It plays full screen and loops. Start music in Spotify (on the TV or from your phone via Spotify Connect) and both play together.
+
+**Remote, during playback**
+
+| Button | What it does |
+|---|---|
+| Up / Down | Ambience volume, 5% steps, 0–200% (100% = the file's own level; above that the quiet parts are boosted, with a limiter so nothing distorts). Saved between sessions. |
+| OK / center | Shows the overlay: progress, volume slider (Left/Right), and video controls: back 30 s, pause/play, forward 30 s, next video, back to library. It hides after 6 seconds without a button press. |
+| Back | Hides the overlay, or returns to the library. |
+| Play / pause | Controls **Spotify**, not the video. That's deliberate: the app has no media session. |
+| TV volume keys | Change the TV's volume, so both sounds change. |
+
+Next time you open the app, the grid starts on the video you played last.
+
 ## Build and install
 
-Not built yet. Phase 4 adds build and install instructions here.
+You need the dev environment from [SETUP.md](SETUP.md): the `android` distrobox with JDK 25 and the Android SDK command-line tools. Run these inside the box, from the project folder.
+
+```bash
+source ~/.bashrc.d/android.sh          # JAVA_HOME, ANDROID_HOME, PATH
+./gradlew assembleDebug                # → app/build/outputs/apk/debug/app-debug.apk
+```
+
+Install over Wi-Fi. The Shield needs developer options with **Network debugging** turned on: Settings → Device Preferences → About → tap Build 7 times, then Device Preferences → Developer options. Use the IP address shown there:
+
+```bash
+adb connect <SHIELD_IP>:5555           # accept "Allow debugging?" on the TV the first time
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+`-r` keeps the app's data, so you stay signed in. Uninstalling the app signs you out.
+
+**Logs**, when something goes wrong:
+
+```bash
+adb logcat -v time Ambience:V AndroidRuntime:E '*:S'
+```
+
+These show the stream choice (`Plan for …`), what Plex's transcoder does (`Video … -> copy`, `Audio … -> transcode`), audio levels, retries and errors. Tokens are never logged.
+
+**Checks:** `./gradlew lintDebug` (report in `app/build/reports/`).
+
+Debug builds also have a **Test video** button in the top bar (a public sample clip, for checking audio mixing without Plex). The remote's fast-forward key jumps to 15 seconds before the end, for testing looping.

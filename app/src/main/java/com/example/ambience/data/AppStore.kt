@@ -61,6 +61,15 @@ class AppStore(context: Context) {
 
     suspend fun setSelectedLibraryKey(key: String?) = write(LIBRARY_KEY, key)
 
+    /** The last video played from one library on one server (its ratingKey). */
+    suspend fun lastPlayed(serverId: String, libraryKey: String): String? = read(lastPlayedKey(serverId, libraryKey))
+
+    suspend fun setLastPlayed(serverId: String, libraryKey: String, ratingKey: String) =
+        write(lastPlayedKey(serverId, libraryKey), ratingKey)
+
+    private fun lastPlayedKey(serverId: String, libraryKey: String) =
+        stringPreferencesKey("last_played:$serverId:$libraryKey")
+
     private suspend fun read(key: Preferences.Key<String>): String? = dataStore.data.first()[key]
 
     private suspend fun write(key: Preferences.Key<String>, value: String?) {

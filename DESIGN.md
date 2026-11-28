@@ -1,0 +1,88 @@
+# Ambience Player — design
+
+Visual direction for the app, written 2026-11-27. The palette is **Midnight Pine & Ember**, chosen to feel calm next to fire and nature footage. The code is in `app/src/main/java/com/example/ambience/ui/AmbienceTheme.kt`.
+
+**Status:** proposal. `AmbienceTheme.kt` exists but nothing uses it yet. Apply it after Phase 4 is committed (see "Applying it" below).
+
+## Palette
+
+Dark only. Five base colors; every other shade is mixed from them.
+
+| Token | Hex | Role |
+|---|---|---|
+| Pine | `#091B1B` | Background |
+| Surface | `#132E2C` | Panels, dialogs, settings rows |
+| Ember | `#D6905D` | Accent: links, selected states, status text |
+| Linen | `#EDE6DA` | Primary text; **focus ring** |
+| Mist | `#A9C1BB` | Secondary text, metadata |
+| Band | `#0B1F1F` | Alternate row band (optional) |
+| SurfaceRaised | `#2B413E` | Thumbnail placeholders, raised panels |
+| SurfaceFocus | `#1E3A37` | Focused list or settings row |
+| Hairline | `#283735` | Dividers |
+| Outline | `#4E5855` | Outlines, unfocused borders |
+| EmberLine | `#745940` | Accent borders |
+| EmberDeep | `#5C4130` | Ember container: selected chips, the "Last played" tag |
+| OnEmber | `#071717` | Text on ember |
+| Coral | `#E8836F` | Errors (new) |
+| CoralDeep / CoralPale | `#5A2A24` / `#F6D5CC` | Error container and the text on it |
+| Sage | `#8CC5A0` | Connected / OK |
+| Scrim | black | Gradients and scrims over video |
+
+**Contrast** (WCAG ratio; 4.5 is the normal-text minimum, 3 for large text):
+
+| Foreground | on Pine | on Surface | on SurfaceRaised |
+|---|---|---|---|
+| Linen | 14.3 | 11.6 | 8.8 |
+| Mist | 9.3 | 7.6 | 5.7 |
+| Ember | 6.8 | 5.5 | 4.2 (large text only) |
+| Coral | 6.7 | 5.4 | 4.1 (large text only) |
+| Sage | 9.0 | 7.3 | 5.5 |
+
+Text on its container: OnEmber on Ember 7.0; Linen on EmberDeep 7.5; CoralPale on CoralDeep 8.5; Linen on SurfaceFocus 9.9.
+
+## Rules
+
+1. **Card focus rings are Linen, never Ember.** The thumbnails are fireplaces, sunsets and candlelight, so an ember ring vanishes on exactly the videos used most. Keep the current 3 dp ring, 1.08× scale and 25% glow; only the color changes from white to Linen. Ember is for buttons, selected states and status text.
+2. **Over video, use a black scrim, not pine.** A pine-tinted gradient makes video look muddy. Panels floating over video use `AmbienceTokens.PanelOverVideo` (Surface at 94%).
+3. **One accent.** Ember replaces Plex gold, amber and cyan. Don't add a second accent hue for decoration; Sage and Coral are for status only.
+4. **No large gradients on backgrounds.** Subtle gradients across very dark colors band on many TVs.
+5. **TV safe area:** 48 dp side margins (as now), about 27 dp top and bottom.
+6. **D-pad focus must always be visible:** the focused item gets the Linen ring (cards), the Linen fill (tv-material buttons do this by default with this scheme: focused container = `onSurface`), or SurfaceFocus plus a Linen label (list rows).
+
+## Type (optional, later)
+
+Suggested pairing: **Source Serif 4** for headings and **IBM Plex Sans** for body text, with **IBM Plex Mono** for figures and the sign-in code. All three are OFL-licensed, so they can be bundled. Android needs `.ttf` files in `res/font/`. Use the serif only at `headlineSmall` and up; at TV distance, body text stays sans. Until fonts are added, the default typography is fine.
+
+## Applying it
+
+These are the hard-coded colors that the tokens replace. All edits are mechanical.
+
+| File | Now | Replace with |
+|---|---|---|
+| `MainActivity.kt`, `PlayerActivity.kt` | `MaterialTheme(colorScheme = darkColorScheme())` | `AmbienceTheme { … }` |
+| `LibraryScreen.kt` | card placeholder `Color(0xFF2A2F36)` | `AmbienceTokens.Placeholder` |
+| `LibraryScreen.kt` | focus border and glow `Color.White` | `AmbienceTokens.FocusRing` / `FocusGlow` |
+| `LibraryScreen.kt` | `Color.White.copy(alpha = 0.65f / 0.7f)` text | `onSurface` / `AmbienceTokens.TextSecondary` |
+| `LibraryScreen.kt` | "Last played" tag on black 70% | `EmberDeep` background, Linen text |
+| `Screens.kt` | `PlexAccent` `#E5A00D` | `AmbienceTokens.Highlight` |
+| `Screens.kt` | `ErrorText` `#FF8A80` | `AmbienceTokens.ErrorText` |
+| `Screens.kt` | QR panel `Color(0xFF1C2127)` | `AmbiencePalette.Surface` |
+| `PlayerOverlay.kt` | `Amber` `#F4B860` | `AmbienceTokens.StatusText` |
+| `PlayerOverlay.kt` | `Cyan` `#7FE3FF` (focus ring and hint) | `AmbienceTokens.FocusRing` / `HintText` |
+| `PlayerOverlay.kt` | error panel `Color(0xF01C2127)` | `AmbienceTokens.PanelOverVideo` |
+| `PlayerOverlay.kt` | black gradient scrim | keep |
+| `res/values/colors.xml` | `ic_launcher_background` `#12293A` | `#091B1B` (and re-render the banner on pine) |
+
+After applying: check every screen on the Shield, especially focus on fire and sunset thumbnails, the sign-in code and QR panel, and the overlay over a bright scene.
+
+## Home screen (backlog item)
+
+A start screen of horizontal rows, not a page of stat tiles; the app has almost no numbers to show. In priority order:
+
+1. **Resume (hero).** The last-played video large, its thumbnail softly blurred behind the row, focused on launch so one OK press resumes it.
+2. **Favorites.** Scenes pinned from the grid or the overlay, stored in DataStore (Plex's Other Videos libraries have no favorites).
+3. **Spotify card.** "Now playing: song · artist" with album art. It needs the same notification-listener access as the backlogged now-playing overlay (see PROGRESS.md → Open questions), so build the two together. Hide the card when access isn't granted or nothing is playing.
+4. **Libraries.** Opens the existing grid.
+5. **Settings.** Spotify overlay on/off, default ambience volume, overlay timeout, sleep timer default, "Resume last video on launch", plus **Server** and **Sign out** (moved out of the grid's top bar, which then keeps only Libraries).
+
+Ideas that suit ambience use: a **sleep timer** (stop after 30, 60 or 90 minutes; reachable from the overlay too) and **resume on launch** for skipping the home screen.

@@ -12,9 +12,10 @@ Running record of where the project stands. Update at the end of every phase.
 | 1 | Plex sign-in (plex.tv/link PIN flow), server selection | Done |
 | 2 | Library selection and thumbnail grid | Done |
 | 3 | Playback with mixable audio (direct play / audio-only transcode) | Done |
-| 4 | Playback overlay, volume, polish, README | Not started |
+| 4 | Playback overlay, volume, polish, README | Done (server-offline screens built but not tested on the Shield) |
 | 5 | (Optional) Start a Spotify playlist from the app — feasibility first | Not started |
-| Backlog | Spotify "now playing" card in the top-left during playback (album art, song title, artist) | Requested, not started |
+| Backlog | Spotify "now playing" overlay in the bottom-left, switchable on/off (album art, song title, artist) | Requested, not started |
+| Backlog | Home screen / dashboard where the app starts (instead of opening straight into the library grid) | Requested, not started |
 
 ## Decisions so far
 
@@ -47,19 +48,27 @@ Running record of where the project stands. Update at the end of every phase.
 - **Stopping transcodes:** not in Plex's spec; the commonly used `GET /video/:/transcode/universal/stop?session=` returned 200 and `/transcode/sessions` then showed 0 active, so it works on this server. Once, right after a seek, the session was still listed immediately after the stop, so the app re-checks 10 s later and logs the result (retest: gone).
 - **Loudness:** surround→stereo transcodes came out ~−34 dBFS RMS and Crackling Fireplace (direct) ~−28 dBFS, both buried under Spotify. `audioBoost=200` raised transcodes ~8 dB; 500 (user's choice) measured identical, so Plex appears to cap it. The in-app volume now goes to **200%**: 0–100% attenuates as before, 100–200% adds up to +12 dB through `BoostLimiter` (gain + stereo-linked peak limiter at −0.5 dBFS), so boosted ambience can't clip. Verified: fireplace at 200% → +11.6 dB RMS, peaks held at −0.5 dBFS. `AudioLevelMeter` logs source and post-boost levels every 5 s for the first 30 s, then once a minute.
 - **Playback plumbing:** media requests go through OkHttp with the token as a header (`OkHttpDataSource`), never in URLs or Intents (`PlaybackHolder` hands the request over in memory). Errors retry up to 5 times with backoff; a transcode retry starts a fresh session.
+- **Playback overlay (Phase 4):** OK/center opens a bottom panel with title, a focusable 0–200% ambience volume slider (Left/Right, focused first), progress (position/duration), and centered symbol controls: back 30 s, play/pause, forward 30 s, next video, with "back to library" on the right. The symbols are Material icon paths drawn as vectors; the focused one gets a white disc, with its name underneath (monochrome, preferred over a glowing "sci-fi" look). The overlay hides after 6 s without a key press, and Back hides it before leaving. Up/Down keep working as quick volume while it's hidden. Media keys are never consumed, so the remote's play/pause stays with Spotify; video pause is only the on-screen button, and a "Video paused" note stays top-right while hidden. The slider keeps the 0–200% range from Phase 3 (`player.volume` up to 100%, limited boost above), not the brief's 0.0–1.0.
+- **Next video:** the next item in grid order (wrapping), prepared while the current one keeps playing (metadata → stream plan → transcode decision), then switched over. Unplayable items are skipped (up to 10).
+- **Last-played video:** saved per server and library (DataStore `last_played:<server>:<library>`). The grid focuses it on open and after "Next video", with a "Last played" tag. It doesn't auto-play.
+- **Error handling:** server unreachable (at startup, while browsing, or when pressing play) → "Can't reach <server>" screen with Try again / Choose another server / Sign out, saying when plex.tv reports the server offline. Any 401 from the server or plex.tv → refresh the JWT; if that fails → the sign-in screen with "Your Plex sign-in has expired… link this device again". During playback, network errors retry 5× (with "Reconnecting…") before an error panel (Try again / Back to library). A 401 returns to the library, which runs the refresh/re-link.
+- **Launcher art:** an adaptive icon (vector: sun over waves, also monochrome) and a 320×180 dp banner PNG with the name, rendered from SVG with `rsvg-convert` (installed in the box: `librsvg2-tools`).
 - **Test video for the PoC:** ExoPlayer's `BigBuckBunny_320x180.mp4` (AAC-LC stereo 48 kHz). The older `gtv-videos-bucket` samples now return 403.
 
 ## Open questions
 
-- **Spotify "now playing" card (requested).** Show Spotify's album art, song title and artist in the top-left during playback. Likely approach: read Spotify's own MediaSession with `MediaSessionManager.getActiveSessions()`, which needs a `NotificationListenerService` granted notification access. The Shield has no settings screen for that, so it would be granted once over adb (`cmd notification allow_listener`). Reading another app's session doesn't create one of ours, so requirement 4 still holds. Fallback: Spotify Web API "currently playing" (needs OAuth). Check feasibility before building.
+- **Spotify "now playing" overlay (requested).** An option to show Spotify's album art, song title and artist in the bottom-left during playback, switched on or off by you. Spotify's TV app does publish an active MediaSession with this metadata (checked with `dumpsys media_session`). Likely approach: read Spotify's own MediaSession with `MediaSessionManager.getActiveSessions()`, which needs a `NotificationListenerService` granted notification access. The Shield has no settings screen for that, so it would be granted once over adb (`cmd notification allow_listener`). Reading another app's session doesn't create one of ours, so requirement 4 still holds. Fallback: Spotify Web API "currently playing" (needs OAuth). Check feasibility before building.
 
-- `applicationId` is still the placeholder `com.example.ambience`; pick the real one before Phase 4.
-- The launcher tile is still a plain gradient with no text, so the app is hard to spot in "See all apps". Phase 4 adds a real banner with the name. (The label was renamed to "Ambience Player" in Phase 2.)
+- `applicationId` is still the placeholder `com.example.ambience`. Changing it installs a separate app, so you'd sign in again once. Pick it before you rely on the app day to day.
 - **Nice to have, not planned:** browse TV Shows like Plex does (show → season → episode) instead of a flat episode list. Low priority: the ambience videos are in Other Videos, which has no shows or seasons.
 - "Sign out" hasn't been exercised on the Shield yet (it forces a re-link). Try it once; it should show a fresh code.
-- Home screen: the long `plex.direct` hostname wraps onto a second line. Show the plain LAN address instead (Phase 4 polish).
+
+- **Home screen / dashboard (requested).** A start screen for the app instead of opening straight into the grid. Not designed yet; it could hold the last-played video, favourite ambience videos, libraries and settings (e.g. the Spotify overlay toggle).
 
 ## Log
+
+- **2026-11-27** — Phase 4 done. Confirmed on the Shield: new banner and name, "Last played" tag, overlay, Next video, and the remote's play/pause still controlling Spotify. After feedback, added on-screen video controls (play/pause, ±30 s, progress), restyled as centered monochrome symbols. Server-offline and offline-at-launch screens not tested (server couldn't be taken down). Next: video volume still too low against Spotify, and a real app name.
+- **2026-11-27** — Phase 4 built: playback overlay, next video, last-played focus, error screens (server offline, sign-in expired → refresh or re-link), player error panel, launcher icon and banner, README build/install instructions. Lint: no errors. Installed on the Shield; the on-device pass is pending because the Shield was asleep.
 
 - **2026-11-27** — Planned the app, wrote CLAUDE.md and PROMPTS.md. Worked out Bazzite setup: host `dnf` blocked → distrobox; Java 21 not in Fedora 44 → JDK 25. Created repo.
 - **2026-11-27** — Setup done: JDK 25, SDK command-line tools 22.0 (matches the current developer.android.com download), platform-tools 37.0.3, `~/.bashrc.d/android.sh`. Shield (SHIELD Android TV, Android 11 / API 30) paired over network adb.

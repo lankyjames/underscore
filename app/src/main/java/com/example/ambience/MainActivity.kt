@@ -16,6 +16,7 @@ import com.example.ambience.ui.AppViewModel
 import com.example.ambience.ui.LibraryPickerScreen
 import com.example.ambience.ui.LibraryScreen
 import com.example.ambience.ui.LoadingScreen
+import com.example.ambience.ui.ProblemAction
 import com.example.ambience.ui.ProblemScreen
 import com.example.ambience.ui.ServerPickerScreen
 import com.example.ambience.ui.SignInScreen
@@ -41,7 +42,13 @@ class MainActivity : ComponentActivity() {
                     when (val s = state) {
                         is UiState.Loading -> LoadingScreen(s)
                         is UiState.SignIn -> SignInScreen(s)
-                        is UiState.Problem -> ProblemScreen(s, onRetry = viewModel::retry, onSignOut = viewModel::signOut)
+                        is UiState.Problem -> ProblemScreen(s) { action ->
+                            when (action) {
+                                ProblemAction.RETRY -> viewModel.retry()
+                                ProblemAction.CHANGE_SERVER -> viewModel.changeServer()
+                                ProblemAction.SIGN_OUT -> viewModel.signOut()
+                            }
+                        }
                         is UiState.PickServer -> ServerPickerScreen(
                             state = s,
                             onPick = viewModel::pickServer,
