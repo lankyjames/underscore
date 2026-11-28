@@ -162,6 +162,12 @@ Give me a recommendation and wait for my go-ahead before implementing. If I appr
 
 ---
 
+## Backlog (ideas, not yet phases)
+
+- **Info button in the playback overlay:** when a video is playing and OK opens the overlay, an Info icon you can press that shows the controls and features (what each button and remote key does: volume, video controls, Save as scene, sleep timer, Spotify caption, play/pause going to Spotify, idle mode).
+
+---
+
 ## If things go sideways
 
 - **Spotify pauses when the video starts (or the reverse):** paste this to Claude Code: "Spotify and the ambience video aren't mixing. Here's the order I started them in and what happened: … Pull logcat for AudioFocus and AudioTrack events and figure out which app is reacting to focus."

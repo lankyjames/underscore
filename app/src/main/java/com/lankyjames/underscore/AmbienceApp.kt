@@ -38,6 +38,8 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
     /** The one ambience player, shared by the dashboard and full-screen playback. */
     val playback: AmbiencePlayback by lazy { AmbiencePlayback(this) }
 
+    val sleepTimer: com.lankyjames.underscore.playback.SleepTimer by lazy { com.lankyjames.underscore.playback.SleepTimer(playback) }
+
     override fun onCreate() {
         super.onCreate()
         SpotifyNowPlaying.start(this)

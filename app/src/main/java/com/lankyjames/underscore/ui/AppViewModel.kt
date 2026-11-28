@@ -233,6 +233,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         runFlow { startup() }
         viewModelScope.launch { playback.problems.collect { handlePlayerExit(it) } }
         viewModelScope.launch { playback.historyChanged.collect { refreshRecent() } }
+        // The sleep timer stopped the video: back to the dashboard (the Shield can now sleep).
+        viewModelScope.launch { (app as AmbienceApp).sleepTimer.finished.collect { _watching.value = false } }
     }
 
     // ---- User actions -------------------------------------------------------------------
@@ -481,7 +483,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun showComingLater(feature: String) = showBanner("$feature arrives in a later phase.")
 
     /** Plays [item] from the grid. */
     fun play(item: PlexMetadata) {

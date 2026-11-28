@@ -6,6 +6,7 @@ import android.os.Looper
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -196,9 +197,21 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         Log.i(TAG, "Spotify caption ${if (spotifyCaption) "on" else "off"}")
     }
 
+    /**
+     * Sleep-timer fade, 1 = normal, 0 = silent. A multiplier on top of the volume, so the
+     * saved volume never changes and cancelling a fade restores it exactly.
+     */
+    var fade by mutableFloatStateOf(1f)
+        private set
+
+    fun applyFade(value: Float) {
+        fade = value.coerceIn(0f, 1f)
+        leveler?.userGain = VolumeCurve.amplitude(volumePercent) * fade
+    }
+
     fun setVolume(percent: Int) {
         volumePercent = VolumeCurve.clamp(percent)
-        leveler?.userGain = VolumeCurve.amplitude(volumePercent)
+        leveler?.userGain = VolumeCurve.amplitude(volumePercent) * fade
         prefs.edit { putInt(KEY_VOLUME_PERCENT, volumePercent) }
         volumeChangeCount++
         Log.i(TAG, "Video volume $volumePercent% (${"%+.1f".format(20 * log10(VolumeCurve.amplitude(volumePercent).coerceAtLeast(1e-6f)))} dB vs music level)")
@@ -380,7 +393,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
                         TeeAudioProcessor(AudioLevelMeter("source")),
                         // Levels to music loudness, applies the ambience volume, limits peaks.
                         AmbienceLeveler().also {
-                            it.userGain = VolumeCurve.amplitude(volumePercent)
+                            it.userGain = VolumeCurve.amplitude(volumePercent) * fade
                             leveler = it
                         },
                         TeeAudioProcessor(AudioLevelMeter("output")),

@@ -238,7 +238,7 @@ private fun burnInDrift(): Pair<Dp, Dp> {
  * art, title and artist. Drifts like the playback caption.
  */
 @Composable
-fun IdleCaption(sceneTitle: String, nowPlaying: NowPlaying?, modifier: Modifier = Modifier) {
+fun IdleCaption(sceneTitle: String, nowPlaying: NowPlaying?, modifier: Modifier = Modifier, sleepLabel: String? = null) {
     val track = nowPlaying?.takeIf { it.hasTrack }
     val (dx, dy) = burnInDrift()
     Row(
@@ -254,6 +254,9 @@ fun IdleCaption(sceneTitle: String, nowPlaying: NowPlaying?, modifier: Modifier 
         }
         Column(Modifier.widthIn(max = 420.dp)) {
             Text(sceneTitle, style = MaterialTheme.typography.titleMedium, color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            sleepLabel?.let {
+                Text("Sleep timer: $it", style = MaterialTheme.typography.labelMedium, color = AmbienceTokens.StatusText)
+            }
             if (track != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(PlayerIcons.MusicNote, contentDescription = null, tint = AmbiencePalette.Linen.copy(alpha = 0.72f), modifier = Modifier.size(14.dp))

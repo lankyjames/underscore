@@ -3,6 +3,7 @@ package com.lankyjames.underscore.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +28,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Button
@@ -57,11 +59,9 @@ fun SceneDialog(
     onDelete: () -> Unit,
 ) {
     var mode by remember { mutableStateOf(SceneDialogMode.MENU) }
-    var freshPress by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(scene.name) }
     val first = remember(mode) { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val userActivity = LocalUserActivity.current
     LaunchedEffect(mode) {
         repeat(10) {
             if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
@@ -74,18 +74,74 @@ fun SceneDialog(
         onDismiss()
     }
 
-    Dialog(onDismissRequest = {
+    TvDialog(onDismiss = {
         keyboard?.hide()
         onDismiss()
     }) {
+        Text(scene.name, style = MaterialTheme.typography.headlineSmall, color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            listOfNotNull(
+                scene.video.title.takeIf { it != scene.name },
+                "Ambience volume ${VolumeCurve.label(scene.volumePercent)}",
+            ).joinToString("  ·  "),
+            style = MaterialTheme.typography.bodyMedium,
+            color = AmbienceTokens.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(24.dp))
+        when (mode) {
+            SceneDialogMode.MENU -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = { onPlay(); onDismiss() }, modifier = Modifier.focusRequester(first)) { Text("Play") }
+                OutlinedButton(onClick = { mode = SceneDialogMode.RENAME }) { Text("Rename") }
+                OutlinedButton(onClick = { mode = SceneDialogMode.DELETE }) { Text("Delete") }
+                OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+            }
+            SceneDialogMode.RENAME -> {
+                TvTextBox(
+                    value = name,
+                    onValueChange = { name = it },
+                    placeholder = "Scene name",
+                    imeAction = ImeAction.Done,
+                    onImeAction = ::saveName,
+                    focusRequester = first,
+                    modifier = Modifier.fillMaxWidth(),
+                    startEditing = true,
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(onClick = ::saveName, enabled = name.isNotBlank()) { Text("Save") }
+                    OutlinedButton(onClick = { keyboard?.hide(); onDismiss() }) { Text("Cancel") }
+                }
+            }
+            SceneDialogMode.DELETE -> {
+                Text("Delete this scene? The video stays in your Plex library.", style = MaterialTheme.typography.bodyLarge, color = AmbiencePalette.Linen)
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Cancel has focus, so a stray OK press doesn't delete.
+                    Button(onClick = { onDelete(); onDismiss() }) { Text("Delete") }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text("Cancel") }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The app's TV dialog: a Surface panel in its own window. Keys count as activity for idle
+ * mode, and a press that was already held when the dialog opened (a long press) is ignored,
+ * along with its release: the remote keeps sending repeated key-downs until release, and
+ * they'd reach the focused button, so the release would press it. Only a fresh key-down acts.
+ */
+@Composable
+fun TvDialog(onDismiss: () -> Unit, width: Dp = 600.dp, content: @Composable ColumnScope.() -> Unit) {
+    val userActivity = LocalUserActivity.current
+    var freshPress by remember { mutableStateOf(false) }
+    Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .onPreviewKeyEvent {
                     userActivity()
-                    // The dialog opens while OK is still held (long press). The remote keeps sending
-                    // repeated key-downs until it's released, and they'd reach the focused button,
-                    // so the release would press it. Ignore that held press and its release; act
-                    // only from the first fresh key-down.
                     if (!freshPress) {
                         if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.repeatCount == 0) {
                             freshPress = true
@@ -95,56 +151,10 @@ fun SceneDialog(
                     }
                     false
                 }
-                .width(600.dp)
+                .width(width)
                 .background(AmbiencePalette.Surface, RoundedCornerShape(16.dp))
                 .padding(28.dp),
-        ) {
-            Text(scene.name, style = MaterialTheme.typography.headlineSmall, color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(
-                    scene.video.title.takeIf { it != scene.name },
-                    "Ambience volume ${VolumeCurve.label(scene.volumePercent)}",
-                ).joinToString("  ·  "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = AmbienceTokens.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(24.dp))
-            when (mode) {
-                SceneDialogMode.MENU -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { onPlay(); onDismiss() }, modifier = Modifier.focusRequester(first)) { Text("Play") }
-                    OutlinedButton(onClick = { mode = SceneDialogMode.RENAME }) { Text("Rename") }
-                    OutlinedButton(onClick = { mode = SceneDialogMode.DELETE }) { Text("Delete") }
-                    OutlinedButton(onClick = onDismiss) { Text("Cancel") }
-                }
-                SceneDialogMode.RENAME -> {
-                    TvTextBox(
-                        value = name,
-                        onValueChange = { name = it },
-                        placeholder = "Scene name",
-                        imeAction = ImeAction.Done,
-                        onImeAction = ::saveName,
-                        focusRequester = first,
-                        modifier = Modifier.fillMaxWidth(),
-                        startEditing = true,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = ::saveName, enabled = name.isNotBlank()) { Text("Save") }
-                        OutlinedButton(onClick = { keyboard?.hide(); onDismiss() }) { Text("Cancel") }
-                    }
-                }
-                SceneDialogMode.DELETE -> {
-                    Text("Delete this scene? The video stays in your Plex library.", style = MaterialTheme.typography.bodyLarge, color = AmbiencePalette.Linen)
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Cancel has focus, so a stray OK press doesn't delete.
-                        Button(onClick = { onDelete(); onDismiss() }) { Text("Delete") }
-                        OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text("Cancel") }
-                    }
-                }
-            }
-        }
+            content = content,
+        )
     }
 }

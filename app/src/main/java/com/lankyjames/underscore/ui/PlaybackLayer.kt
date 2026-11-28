@@ -23,6 +23,9 @@ fun PlaybackLayer(
     spotifyAccess: Boolean,
     onLeaveFullScreen: () -> Unit,
     onSaveScene: () -> Unit,
+    sleepLabel: String?,
+    sleepFading: Boolean,
+    onSleepTimer: () -> Unit,
 ) {
     val error = playback.error
     BackHandler(enabled = error == null && !playback.overlayVisible) { onLeaveFullScreen() }
@@ -39,7 +42,9 @@ fun PlaybackLayer(
             modifier = Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 40.dp),
         )
         StatusNote(
-            playback.statusText ?: if (playback.videoPaused && !playback.overlayVisible) "Video paused  ·  OK for controls" else null,
+            playback.statusText
+                ?: (if (sleepFading) "Sleep timer: fading out" else null)
+                ?: if (playback.videoPaused && !playback.overlayVisible) "Video paused  ·  OK for controls" else null,
             Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 40.dp),
         )
         // Bottom-left Spotify caption (switchable). Hidden under the overlay and error panel.
@@ -68,6 +73,8 @@ fun PlaybackLayer(
                 captionOn = if (spotifyAccess) playback.spotifyCaption else null,
                 onToggleCaption = playback::toggleSpotifyCaption,
                 onSaveScene = if (request.scene != null) onSaveScene else null,
+                sleepLabel = sleepLabel,
+                onSleepTimer = onSleepTimer,
                 onVolumeStep = { playback.setVolume(playback.volumePercent + it) },
                 onTogglePause = playback::togglePause,
                 onSeekBy = playback::seekBy,

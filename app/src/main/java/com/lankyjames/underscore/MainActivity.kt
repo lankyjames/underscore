@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import android.os.SystemClock
 import kotlinx.coroutines.delay
 import com.lankyjames.underscore.ui.IdleCaption
+import com.lankyjames.underscore.ui.SleepTimerDialog
 import com.lankyjames.underscore.ui.LocalUserActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -78,6 +79,8 @@ class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels()
     private val playback by lazy { (application as AmbienceApp).playback }
     private val uiPrefs by lazy { (application as AmbienceApp).uiPrefs }
+    private val sleepTimer by lazy { (application as AmbienceApp).sleepTimer }
+    private var sleepDialog by mutableStateOf(false)
 
     /** Idle mode: last button press (uptime ms), and whether the dashboard has gone idle. */
     private var lastInputAt by mutableLongStateOf(SystemClock.uptimeMillis())
@@ -143,6 +146,7 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().background(if (active) Color.Black else MaterialTheme.colorScheme.background)) {
                     if (active) ContentFrame(player = playback.player, modifier = Modifier.fillMaxSize())
 
+                    val sleepLabel = sleepTimer.label()
                     if (watching && active) {
                         PlaybackLayer(
                             playback,
@@ -150,6 +154,9 @@ class MainActivity : ComponentActivity() {
                             spotifyAccess,
                             onLeaveFullScreen = viewModel::leaveFullScreen,
                             onSaveScene = viewModel::saveCurrentAsScene,
+                            sleepLabel = sleepLabel,
+                            sleepFading = sleepTimer.fading,
+                            onSleepTimer = { sleepDialog = true },
                         )
                     } else {
                         val overVideo = active && state is UiState.Home
@@ -172,10 +179,24 @@ class MainActivity : ComponentActivity() {
                         exit = fadeOut(tween(300)),
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 40.dp),
                     ) {
-                        IdleCaption(sceneTitle = playback.request?.title.orEmpty(), nowPlaying = nowPlaying.takeIf { spotifyAccess })
+                        IdleCaption(
+                            sceneTitle = playback.request?.title.orEmpty(),
+                            nowPlaying = nowPlaying.takeIf { spotifyAccess },
+                            sleepLabel = sleepLabel,
+                        )
                     }
                     // Idle with nothing playing: dim the dashboard.
                     if (dimAlpha > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAlpha)))
+
+                    if (sleepDialog) {
+                        CompositionLocalProvider(LocalUserActivity provides ::noteInput) {
+                            SleepTimerDialog(
+                                timer = sleepTimer,
+                                spotifyTrack = spotifyAccess && nowPlaying?.hasTrack == true,
+                                onDismiss = { sleepDialog = false },
+                            )
+                        }
+                    }
 
                     banner?.let {
                         BannerMessage(it.text, it.id, Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp))
@@ -216,7 +237,7 @@ class MainActivity : ComponentActivity() {
                 onPlayScene = viewModel::playScene,
                 onOpenLibrary = viewModel::openGrid,
                 onSettings = viewModel::openSettings,
-                onSleepTimer = { viewModel.showComingLater("The sleep timer") },
+                onSleepTimer = { sleepDialog = true },
                 nowPlaying = nowPlaying,
                 spotifyAccess = spotifyAccess,
                 scenes = scenes,
@@ -226,6 +247,7 @@ class MainActivity : ComponentActivity() {
                 onSaveRecent = viewModel::saveRecentAsScene,
                 stats = stats,
                 serverStatus = serverStatus,
+                sleepLabel = sleepTimer.label(),
             )
             is UiState.Settings -> {
                 BackHandler { viewModel.goHome() }

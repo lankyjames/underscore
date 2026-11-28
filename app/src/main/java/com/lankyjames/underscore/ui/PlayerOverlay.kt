@@ -85,6 +85,9 @@ fun PlaybackOverlay(
     onToggleCaption: () -> Unit,
     /** "Save as scene", or null to leave the button out (e.g. the test clip). */
     onSaveScene: (() -> Unit)?,
+    /** "Sleep timer: 23 min" when one is running, for the hint line. */
+    sleepLabel: String?,
+    onSleepTimer: () -> Unit,
     onVolumeStep: (Int) -> Unit,
     onTogglePause: () -> Unit,
     onSeekBy: (Long) -> Unit,
@@ -131,7 +134,7 @@ fun PlaybackOverlay(
         )
         Spacer(Modifier.height(16.dp))
         Spacer(Modifier.height(6.dp))
-        // Transport controls centered; Save as scene, the caption switch and "Dashboard" set apart on the right.
+        // Transport controls centered; sleep timer, Save as scene, the caption switch and "Dashboard" set apart on the right.
         Box(Modifier.fillMaxWidth()) {
             val track = { name: String -> Modifier.onFocusChanged { if (it.isFocused) focusedName = name } }
             Row(
@@ -172,6 +175,9 @@ fun PlaybackOverlay(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                SymbolButton(onClick = onSleepTimer, modifier = track(sleepLabel?.let { "Sleep timer: $it" } ?: "Sleep timer")) { tint ->
+                    Icon(PlayerIcons.Sleep, contentDescription = "Sleep timer", tint = if (sleepLabel != null && tint != Ink) Amber else tint, modifier = Modifier.size(22.dp))
+                }
                 if (onSaveScene != null) {
                     SymbolButton(onClick = onSaveScene, modifier = track("Save as scene")) { tint ->
                         Icon(PlayerIcons.SaveScene, contentDescription = "Save as scene", tint = tint, modifier = Modifier.size(24.dp))

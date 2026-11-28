@@ -61,6 +61,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Glow
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
@@ -100,6 +101,7 @@ fun DashboardScreen(
     onSaveRecent: (SceneUsage) -> Unit,
     stats: DashboardStats?,
     serverStatus: ServerStatus,
+    sleepLabel: String?,
 ) {
     val heroButton = remember { FocusRequester() }
     val firstScene = remember { FocusRequester() }
@@ -134,7 +136,7 @@ fun DashboardScreen(
 
     Column(Modifier.fillMaxSize().padding(top = 27.dp)) {
         // Fixed header; the rows below scroll under it.
-        Header(weather = weather, onSleepTimer = onSleepTimer, onSettings = onSettings, modifier = Modifier.padding(horizontal = 48.dp))
+        Header(weather = weather, sleepLabel = sleepLabel, onSleepTimer = onSleepTimer, onSettings = onSettings, modifier = Modifier.padding(horizontal = 48.dp))
         Spacer(Modifier.height(16.dp))
         // Compose's TV default scrolls every focused item to ~30% down the screen, which tucks
         // the hero under the header on launch. Vertically, scroll only as far as needed; the
@@ -265,7 +267,7 @@ private class MinimalScroll(private val above: Float, private val below: Float) 
 }
 
 @Composable
-private fun Header(weather: WeatherNow?, onSleepTimer: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+private fun Header(weather: WeatherNow?, sleepLabel: String?, onSleepTimer: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
@@ -303,7 +305,11 @@ private fun Header(weather: WeatherNow?, onSleepTimer: () -> Unit, onSettings: (
             }
         }
         Spacer(Modifier.width(24.dp))
-        OutlinedButton(onClick = onSleepTimer) { Text("Sleep timer") }
+        OutlinedButton(onClick = onSleepTimer) {
+            Icon(PlayerIcons.Sleep, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(sleepLabel?.let { "Sleep: $it" } ?: "Sleep timer")
+        }
         Spacer(Modifier.width(12.dp))
         OutlinedButton(onClick = onSettings) { Text("Settings") }
     }

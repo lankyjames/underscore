@@ -22,6 +22,12 @@ object PlayerIcons {
         "M17,11v6.97l-5,-2.14l-5,2.14V5h6V3H7C5.9,3 5,3.9 5,5v16l7,-3l7,3V11H17zM21,7h-2v2h-2V7h-2V5h2V3h2v2h2V7z",
     )
 
+    /** Material "Bedtime" (a crescent moon), for the sleep timer. */
+    val Sleep = icon(
+        "Sleep",
+        "M12.34,2.02C6.59,1.82 2,6.42 2,12c0,5.52 4.48,10 10,10c3.71,0 6.93,-2.02 8.66,-5.02C13.15,16.73 8.57,8.55 12.34,2.02z",
+    )
+
     /** Material "Music note" / "Music off", for Spotify and the caption switch. */
     val MusicNote = icon("Music", "M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z")
     val MusicOff = icon(

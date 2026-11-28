@@ -27,7 +27,23 @@ data class NowPlaying(
     val isPlaying: Boolean,
     val canSkip: Boolean,
     val canSkipBack: Boolean = false,
+    /** Track length, when Spotify gives it. */
+    val durationMs: Long? = null,
+    /** Position at [positionAt] (elapsedRealtime), and the speed it moves at while playing. */
+    val positionMs: Long = 0,
+    val positionAt: Long = 0,
+    val speed: Float = 1f,
 ) {
+    /** Same track (play/pause and position changes don't count). */
+    val trackKey: Pair<String?, String?> get() = title to artist
+
+    /** Estimated time left in the track now, or null without a duration. */
+    fun remainingMs(nowElapsed: Long = android.os.SystemClock.elapsedRealtime()): Long? {
+        val duration = durationMs?.takeIf { it > 0 } ?: return null
+        val moved = if (isPlaying) ((nowElapsed - positionAt) * speed).toLong() else 0L
+        return (duration - (positionMs + moved)).coerceAtLeast(0)
+    }
+
     /** The album art for Compose (a wrapper, no copy). */
     val artImage: ImageBitmap? by lazy { art?.asImageBitmap() }
 
@@ -149,6 +165,10 @@ object SpotifyNowPlaying {
             isPlaying = playback?.state.isPlayingLike(),
             canSkip = ((playback?.actions ?: 0L) and PlaybackState.ACTION_SKIP_TO_NEXT) != 0L,
             canSkipBack = ((playback?.actions ?: 0L) and PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0L,
+            durationMs = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 },
+            positionMs = playback?.position?.coerceAtLeast(0) ?: 0,
+            positionAt = playback?.lastPositionUpdateTime ?: android.os.SystemClock.elapsedRealtime(),
+            speed = playback?.playbackSpeed?.takeIf { it > 0f } ?: 1f,
         )
         val previous = _state.value
         _state.value = next
@@ -159,7 +179,8 @@ object SpotifyNowPlaying {
                     "${if (next.isPlaying) "playing" else "not playing"}; " +
                     "art ${next.art?.let { "${it.width}x${it.height}" } ?: "none"}" +
                     (metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)?.let { "; art URI present" } ?: "") +
-                    "; skip ${if (next.canSkip) "supported" else "not offered"}",
+                    "; skip ${if (next.canSkip) "supported" else "not offered"}" +
+                    "; length ${next.durationMs?.let { "${it / 1000}s" } ?: "unknown"}",
             )
         }
     }
