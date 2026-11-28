@@ -17,7 +17,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -55,6 +57,7 @@ fun SceneDialog(
     onDelete: () -> Unit,
 ) {
     var mode by remember { mutableStateOf(SceneDialogMode.MENU) }
+    var freshPress by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(scene.name) }
     val first = remember(mode) { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -79,6 +82,17 @@ fun SceneDialog(
             Modifier
                 .onPreviewKeyEvent {
                     userActivity()
+                    // The dialog opens while OK is still held (long press). The remote keeps sending
+                    // repeated key-downs until it's released, and they'd reach the focused button,
+                    // so the release would press it. Ignore that held press and its release; act
+                    // only from the first fresh key-down.
+                    if (!freshPress) {
+                        if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.repeatCount == 0) {
+                            freshPress = true
+                        } else {
+                            return@onPreviewKeyEvent true
+                        }
+                    }
                     false
                 }
                 .width(600.dp)

@@ -56,7 +56,8 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
     /**
      * Debug builds only: drive Spotify's transport from adb, to test Level 1 without a UI:
      * `adb shell am broadcast -a com.lankyjames.underscore.debug.SPOTIFY --es cmd pause|play|next|start`
-     * (and `--es cmd history` logs the play-history summary).
+     * (and `--es cmd history` logs the play-history summary; `--es cmd holdok` holds OK for
+     * 1.5 s the way the real remote does: a key-down, auto-repeats, then the key-up).
      */
     private fun registerSpotifyDebugReceiver() {
         val receiver = object : BroadcastReceiver() {
@@ -67,10 +68,35 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
                     "play", "toggle" -> SpotifyNowPlaying.playPause()
                     "next" -> SpotifyNowPlaying.skipNext()
                     "history" -> logHistorySummary()
+                    "holdok" -> holdOk()
                 }
             }
         }
         ContextCompat.registerReceiver(this, receiver, IntentFilter("com.lankyjames.underscore.debug.SPOTIFY"), ContextCompat.RECEIVER_EXPORTED)
+    }
+
+    /**
+     * Debug: a held OK like the real remote's (adb's `input keyevent --longpress` sends only one
+     * repeat, which hides bugs that the remote's stream of repeats triggers). Instrumentation may
+     * inject into this app's own windows, including dialogs.
+     */
+    private fun holdOk() {
+        Thread {
+            val inst = android.app.Instrumentation()
+            val down = android.os.SystemClock.uptimeMillis()
+            val code = android.view.KeyEvent.KEYCODE_DPAD_CENTER
+            fun send(action: Int, repeat: Int, flags: Int = 0) = runCatching {
+                inst.sendKeySync(android.view.KeyEvent(down, android.os.SystemClock.uptimeMillis(), action, code, repeat, 0, -1, 0, flags))
+            }.onFailure { Log.w("Underscore", "holdok: ${it.message}") }
+            send(android.view.KeyEvent.ACTION_DOWN, 0)
+            Thread.sleep(500)
+            for (i in 1..20) {
+                send(android.view.KeyEvent.ACTION_DOWN, i, if (i == 1) android.view.KeyEvent.FLAG_LONG_PRESS else 0)
+                Thread.sleep(50)
+            }
+            send(android.view.KeyEvent.ACTION_UP, 0)
+            Log.i("Underscore", "holdok: done")
+        }.start()
     }
 
     val http: OkHttpClient by lazy {
