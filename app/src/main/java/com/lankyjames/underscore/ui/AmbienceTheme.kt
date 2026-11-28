@@ -67,6 +67,8 @@ data class AppTheme(
     val palette: Palette,
     val holiday: Boolean = false,
     val particles: Particles = Particles.EMBERS,
+    /** Faint holiday shapes behind the screens (HolidayBackdrop). */
+    val decorations: Decorations = Decorations.NONE,
 )
 
 object Themes {
@@ -108,22 +110,76 @@ object Themes {
         Palette.of(Color(0xFF0A1913), Color(0xFF14291F), Color(0xFFE86F80), Color(0xFFF1EEE6), Color(0xFFB3C8BD)),
         holiday = true,
         particles = Particles.SNOW,
+        decorations = Decorations.WINTER,
     )
     val Halloween = AppTheme(
         "halloween", "Halloween",
         Palette.of(Color(0xFF120D16), Color(0xFF211829), Color(0xFFEC8A3C), Color(0xFFEEE4D4), Color(0xFFB6A8C2)),
         holiday = true,
+        decorations = Decorations.HALLOWEEN,
     )
 
-    val all = listOf(Midnight, Harbor, Plum, Moss, Winter, Halloween)
+    val Mlk = AppTheme(
+        "mlk", "Martin Luther King Jr. Day",
+        Palette.of(Color(0xFF0E1220), Color(0xFF1A2032), Color(0xFFE6C27A), Color(0xFFEEEAE2), Color(0xFFAEB4C6)),
+        holiday = true,
+        decorations = Decorations.DAWN,
+    )
+    val July4 = AppTheme(
+        "july4", "Independence Day",
+        Palette.of(Color(0xFF0B1222), Color(0xFF17203A), Color(0xFFEC6E73), Color(0xFFF2EFE8), Color(0xFFAFB8CC)),
+        holiday = true,
+        decorations = Decorations.FIREWORKS,
+    )
+    val Labor = AppTheme(
+        "labor", "Labor Day",
+        Palette.of(Color(0xFF0C1A22), Color(0xFF172A35), Color(0xFFF0A35E), Color(0xFFEDE9E1), Color(0xFFA9BEC8)),
+        holiday = true,
+        decorations = Decorations.SUMMER,
+    )
+    val Indigenous = AppTheme(
+        "indigenous", "Indigenous Peoples' Day",
+        Palette.of(Color(0xFF0D1A17), Color(0xFF182A26), Color(0xFF72C6B8), Color(0xFFEEE8DD), Color(0xFFADC0B9)),
+        holiday = true,
+        decorations = Decorations.LANDSCAPE,
+    )
+    val Thanksgiving = AppTheme(
+        "thanksgiving", "Thanksgiving",
+        Palette.of(Color(0xFF1A120C), Color(0xFF2A1E15), Color(0xFFE0A246), Color(0xFFF0E8DA), Color(0xFFC2B29E)),
+        holiday = true,
+        decorations = Decorations.LEAVES,
+    )
+
+    /** Everyday themes, then holidays in calendar order. */
+    val all = listOf(Midnight, Harbor, Plum, Moss, Mlk, July4, Labor, Indigenous, Halloween, Thanksgiving, Winter)
 
     fun byId(id: String?): AppTheme = all.firstOrNull { it.id == id } ?: Midnight
 
-    /** The holiday theme for [date], if it's in a holiday season: Halloween in October, winter Dec 1–Jan 6. */
-    fun seasonal(date: java.time.LocalDate): AppTheme? = when {
-        date.monthValue == 10 -> Halloween
-        date.monthValue == 12 || (date.monthValue == 1 && date.dayOfMonth <= 6) -> Winter
-        else -> null
+    /**
+     * The holiday theme for [date], if any (US dates). Monday holidays show over their long
+     * weekend (Saturday to Monday); Thanksgiving for its whole week (Monday to Sunday).
+     * Indigenous Peoples' Day takes precedence over Halloween's October.
+     */
+    fun seasonal(date: java.time.LocalDate): AppTheme? {
+        fun nthMonday(month: Int, n: Int) =
+            date.withDayOfMonth(1).withMonth(month)
+                .with(java.time.temporal.TemporalAdjusters.dayOfWeekInMonth(n, java.time.DayOfWeek.MONDAY))
+        fun weekendOf(monday: java.time.LocalDate) = !date.isBefore(monday.minusDays(2)) && !date.isAfter(monday)
+        val m = date.monthValue
+        val d = date.dayOfMonth
+        return when {
+            m == 1 && weekendOf(nthMonday(1, 3)) -> Mlk
+            m == 7 && d in 2..5 -> July4
+            m == 9 && weekendOf(nthMonday(9, 1)) -> Labor
+            m == 10 && weekendOf(nthMonday(10, 2)) -> Indigenous
+            m == 10 -> Halloween
+            m == 11 -> {
+                val thanksgiving = date.with(java.time.temporal.TemporalAdjusters.dayOfWeekInMonth(4, java.time.DayOfWeek.THURSDAY))
+                if (!date.isBefore(thanksgiving.minusDays(3)) && !date.isAfter(thanksgiving.plusDays(3))) Thanksgiving else null
+            }
+            m == 12 || (m == 1 && d <= 6) -> Winter
+            else -> null
+        }
     }
 
     /** The theme on screen. Compose state, so everything recolors the moment it changes. */

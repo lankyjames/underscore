@@ -1,0 +1,335 @@
+package com.lankyjames.underscore.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
+
+/** Which simple shapes a holiday theme scatters behind the screens. */
+enum class Decorations { NONE, WINTER, HALLOWEEN, DAWN, FIREWORKS, SUMMER, LANDSCAPE, LEAVES }
+
+/**
+ * Low-detail holiday shapes behind the screens: a treeline and slow snowflakes (winter),
+ * pumpkins and drifting bats (Halloween), a sunrise with soft rays (MLK Day), slow fireworks
+ * (Independence Day), waves and gulls (Labor Day), mountain ridges (Indigenous Peoples' Day), falling leaves (Thanksgiving); faint stars for all. Faint on purpose (the screens'
+ * text sits on top), and slowly moving so nothing stays put on an OLED for hours. Only the
+ * draw phase reads the clock, so it never recomposes the screen above it.
+ *
+ * [snow] false leaves the snowflakes out (the startup scene already has its own snow).
+ */
+@Composable
+fun HolidayBackdrop(decorations: Decorations, modifier: Modifier = Modifier, snow: Boolean = true) {
+    if (decorations == Decorations.NONE) return
+    var time by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val start = withFrameNanos { it }
+        while (true) withFrameNanos { time = (it - start) / 1_000_000_000f }
+    }
+    val layout = remember(decorations) { Layout(Random(if (decorations == Decorations.WINTER) 21 else 31)) }
+    Canvas(modifier) {
+        val t = time
+        val faint = AmbiencePalette.Linen
+        stars(layout, t, faint.copy(alpha = 0.10f))
+        when (decorations) {
+            Decorations.WINTER -> {
+                treeline(faint.copy(alpha = 0.07f))
+                if (snow) snowflakes(layout, t, faint.copy(alpha = 0.10f))
+            }
+            Decorations.HALLOWEEN -> {
+                pumpkins(AmbiencePalette.Ember.copy(alpha = 0.16f), AmbiencePalette.Sage.copy(alpha = 0.14f))
+                bats(layout, t, AmbiencePalette.Mist.copy(alpha = 0.2f))
+            }
+            Decorations.DAWN -> dawn(t, AmbiencePalette.Ember)
+            Decorations.FIREWORKS -> fireworks(t, listOf(AmbiencePalette.Ember, AmbiencePalette.Linen, AmbiencePalette.Mist))
+            Decorations.SUMMER -> {
+                waves(t, faint)
+                gulls(layout, t, AmbiencePalette.Mist.copy(alpha = 0.2f))
+            }
+            Decorations.LANDSCAPE -> landscape(faint)
+            Decorations.LEAVES -> leaves(layout, t, listOf(AmbiencePalette.Ember.copy(alpha = 0.18f), AmbiencePalette.Coral.copy(alpha = 0.15f)))
+            Decorations.NONE -> Unit
+        }
+    }
+}
+
+/** Fixed random placements, so the shapes don't jump around between frames. */
+private class Layout(r: Random) {
+    val stars = List(14) { floatArrayOf(r.nextFloat(), r.nextFloat() * 0.45f, 5f + r.nextFloat() * 6f, r.nextFloat() * 6.3f) }
+    val flakes = List(12) { floatArrayOf(r.nextFloat(), r.nextFloat(), 9f + r.nextFloat() * 9f, 0.012f + r.nextFloat() * 0.01f) }
+    val leaves = List(14) { floatArrayOf(r.nextFloat(), r.nextFloat(), 14f + r.nextFloat() * 12f, 0.01f + r.nextFloat() * 0.01f) }
+    val bats = List(5) { floatArrayOf(r.nextFloat(), 0.1f + r.nextFloat() * 0.45f, 38f + r.nextFloat() * 22f, 0.006f + r.nextFloat() * 0.006f) }
+}
+
+private fun DrawScope.stars(layout: Layout, t: Float, color: Color) {
+    layout.stars.forEach { (x, y, r, phase) ->
+        val twinkle = 0.55f + 0.45f * sin(t * 0.7f + phase)
+        drawPath(star(Offset(x * size.width, y * size.height), r * density), color.copy(alpha = color.alpha * twinkle))
+    }
+}
+
+/** A five-pointed star. */
+private fun star(c: Offset, r: Float): Path = Path().apply {
+    for (i in 0 until 10) {
+        val radius = if (i % 2 == 0) r else r * 0.45f
+        val a = -PI / 2 + i * PI / 5
+        val p = Offset(c.x + radius * cos(a).toFloat(), c.y + radius * sin(a).toFloat())
+        if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+    }
+    close()
+}
+
+/** Pine trees along the bottom edge: stacked triangles on a short trunk. */
+private fun DrawScope.treeline(color: Color) {
+    val heights = listOf(0.55f, 0.8f, 0.62f, 1f, 0.7f, 0.5f, 0.9f, 0.6f, 0.75f, 0.52f, 0.85f)
+    val step = size.width / heights.size
+    heights.forEachIndexed { i, h ->
+        val treeH = (70 + 90 * h) * density
+        val x = step * (i + 0.5f) + (if (i % 2 == 0) -0.12f else 0.1f) * step
+        tree(Offset(x, size.height), treeH, color)
+    }
+}
+
+private fun DrawScope.tree(base: Offset, h: Float, color: Color) {
+    val w = h * 0.55f
+    drawRect(color, Offset(base.x - w * 0.06f, base.y - h * 0.12f), Size(w * 0.12f, h * 0.12f))
+    for (tier in 0 until 3) {
+        val tierBottom = base.y - h * 0.1f - tier * h * 0.26f
+        val tierW = w * (1f - tier * 0.25f)
+        val tierH = h * 0.42f
+        drawPath(
+            Path().apply {
+                moveTo(base.x - tierW / 2, tierBottom)
+                lineTo(base.x + tierW / 2, tierBottom)
+                lineTo(base.x, tierBottom - tierH)
+                close()
+            },
+            color,
+        )
+    }
+}
+
+/** Six-armed flakes falling very slowly and turning. */
+private fun DrawScope.snowflakes(layout: Layout, t: Float, color: Color) {
+    layout.flakes.forEach { (x, y0, r, speed) ->
+        val y = ((y0 + t * speed) % 1.1f - 0.05f) * size.height
+        val cx = x * size.width + sin(t * 0.3f + y0 * 6f) * 16 * density
+        val radius = r * density
+        rotate(degrees = t * 6f + y0 * 60f, pivot = Offset(cx, y)) {
+            for (arm in 0 until 3) {
+                val a = arm * PI / 3
+                val dx = (radius * cos(a)).toFloat()
+                val dy = (radius * sin(a)).toFloat()
+                drawLine(color, Offset(cx - dx, y - dy), Offset(cx + dx, y + dy), strokeWidth = 1.6f * density, cap = StrokeCap.Round)
+            }
+        }
+    }
+}
+
+/** A few pumpkins sitting along the bottom edge: three overlapping lobes and a stem. */
+private fun DrawScope.pumpkins(body: Color, stem: Color) {
+    val spots = listOf(0.07f to 1f, 0.2f to 0.7f, 0.78f to 0.85f, 0.9f to 1.15f, 0.5f to 0.6f)
+    spots.forEach { (fx, scale) ->
+        val w = 90 * scale * density
+        val h = 64 * scale * density
+        val cx = fx * size.width
+        val bottom = size.height - 10 * density
+        val top = bottom - h
+        drawOval(body, Offset(cx - w * 0.5f, top), Size(w * 0.55f, h))
+        drawOval(body, Offset(cx - w * 0.05f, top), Size(w * 0.55f, h))
+        drawOval(body, Offset(cx - w * 0.28f, top - h * 0.02f), Size(w * 0.56f, h * 1.02f))
+        drawRoundRect(stem, Offset(cx - w * 0.04f, top - h * 0.2f), Size(w * 0.08f, h * 0.24f), androidx.compose.ui.geometry.CornerRadius(4 * density))
+    }
+}
+
+/** Bats drifting slowly across the top, wings flapping gently. */
+private fun DrawScope.bats(layout: Layout, t: Float, color: Color) {
+    layout.bats.forEach { (x0, y, span, speed) ->
+        val x = ((x0 + t * speed) % 1.2f - 0.1f) * size.width
+        val cy = y * size.height + sin(t * 0.8f + x0 * 9f) * 10 * density
+        val flap = 0.75f + 0.25f * sin(t * 4f + x0 * 7f)
+        translate(x, cy) { bat(span * density, flap, color) }
+    }
+}
+
+private fun DrawScope.bat(span: Float, flap: Float, color: Color) {
+    val s = span / 2
+    val lift = s * 0.45f * flap
+    drawPath(
+        Path().apply {
+            moveTo(0f, -s * 0.12f)
+            // Right wing: up to the tip, then a scalloped trailing edge back to the body.
+            lineTo(s * 0.45f, -lift)
+            lineTo(s, -lift * 0.6f)
+            lineTo(s * 0.78f, s * 0.08f)
+            lineTo(s * 0.58f, -s * 0.02f)
+            lineTo(s * 0.38f, s * 0.14f)
+            lineTo(s * 0.12f, s * 0.12f)
+            lineTo(0f, s * 0.22f)
+            // Left wing, mirrored.
+            lineTo(-s * 0.12f, s * 0.12f)
+            lineTo(-s * 0.38f, s * 0.14f)
+            lineTo(-s * 0.58f, -s * 0.02f)
+            lineTo(-s * 0.78f, s * 0.08f)
+            lineTo(-s, -lift * 0.6f)
+            lineTo(-s * 0.45f, -lift)
+            close()
+        },
+        color,
+    )
+    // Ears.
+    drawPath(
+        Path().apply {
+            moveTo(-s * 0.1f, -s * 0.1f)
+            lineTo(-s * 0.07f, -s * 0.24f)
+            lineTo(0f, -s * 0.12f)
+            lineTo(s * 0.07f, -s * 0.24f)
+            lineTo(s * 0.1f, -s * 0.1f)
+            close()
+        },
+        color,
+    )
+}
+
+/** MLK Day: a sun rising at the bottom edge with soft rays, slowly breathing. */
+private fun DrawScope.dawn(t: Float, accent: Color) {
+    val c = Offset(size.width / 2, size.height + size.height * 0.03f)
+    val r = size.width * 0.11f
+    val breathe = 0.85f + 0.15f * sin(t * 0.4f)
+    for (i in 0 until 9) {
+        val a = PI + (i + 0.5) * PI / 9
+        val inner = r * 1.3f
+        val outer = r * (2.6f + 0.2f * sin(t * 0.3f + i))
+        val spread = 0.035
+        drawPath(
+            Path().apply {
+                moveTo(c.x + inner * cos(a - spread).toFloat(), c.y + inner * sin(a - spread).toFloat())
+                lineTo(c.x + outer * cos(a).toFloat(), c.y + outer * sin(a).toFloat())
+                lineTo(c.x + inner * cos(a + spread).toFloat(), c.y + inner * sin(a + spread).toFloat())
+                close()
+            },
+            accent.copy(alpha = 0.12f * breathe),
+        )
+    }
+    // The sun as a glow (a flat disc of gold over navy reads as muddy brown).
+    drawCircle(
+        androidx.compose.ui.graphics.Brush.radialGradient(
+            listOf(accent.copy(alpha = 0.32f * breathe), accent.copy(alpha = 0.14f * breathe), accent.copy(alpha = 0f)),
+            center = c,
+            radius = r * 1.6f,
+        ),
+        r * 1.6f,
+        c,
+    )
+}
+
+/** Independence Day: a few slow, faint fireworks blooming and fading in the upper sky. */
+private fun DrawScope.fireworks(t: Float, colors: List<Color>) {
+    val bursts = listOf(
+        floatArrayOf(0.16f, 0.22f, 0f),
+        floatArrayOf(0.82f, 0.18f, 2.3f),
+        floatArrayOf(0.62f, 0.36f, 4.1f),
+        floatArrayOf(0.34f, 0.12f, 5.6f),
+    )
+    bursts.forEachIndexed { i, (fx, fy, offset) ->
+        val life = ((t + offset) % 7f) / 7f // a burst every 7 s, staggered
+        if (life > 0.75f) return@forEachIndexed // a pause between bursts
+        val k = life / 0.75f
+        val radius = (60 + 40 * (i % 2)) * density * (0.3f + 0.7f * k)
+        val color = colors[i % colors.size].copy(alpha = 0.18f * (1f - k))
+        val c = Offset(fx * size.width, fy * size.height)
+        for (ray in 0 until 12) {
+            val a = ray * PI / 6 + i
+            val dx = cos(a).toFloat()
+            val dy = sin(a).toFloat()
+            drawLine(color, Offset(c.x + dx * radius * 0.45f, c.y + dy * radius * 0.45f), Offset(c.x + dx * radius, c.y + dy * radius), strokeWidth = 2 * density, cap = StrokeCap.Round)
+            drawCircle(color, 2.4f * density, Offset(c.x + dx * radius * 1.08f, c.y + dy * radius * 1.08f))
+        }
+    }
+}
+
+/** Labor Day: three gentle waves along the bottom. */
+private fun DrawScope.waves(t: Float, color: Color) {
+    for (row in 0 until 3) {
+        val y = size.height - (22 + row * 26) * density
+        val amp = (6 - row) * density
+        val direction = if (row % 2 == 0) 1f else -1f
+        val path = Path()
+        val steps = 80
+        for (i in 0..steps) {
+            val f = i / steps.toFloat()
+            val yy = y - amp * sin(f * 9f * PI.toFloat() + t * (0.4f + row * 0.15f) * direction)
+            if (i == 0) path.moveTo(f * size.width, yy) else path.lineTo(f * size.width, yy)
+        }
+        drawPath(path, color.copy(alpha = 0.10f - row * 0.025f), style = Stroke(width = 3 * density, cap = StrokeCap.Round))
+    }
+}
+
+/** Labor Day: gulls, a soft "v" each, gliding across the upper half. */
+private fun DrawScope.gulls(layout: Layout, t: Float, color: Color) {
+    layout.bats.forEach { (x0, y, span, speed) ->
+        val x = ((x0 + t * speed) % 1.2f - 0.1f) * size.width
+        val cy = y * size.height + sin(t * 0.6f + x0 * 9f) * 8 * density
+        val s = span * 0.5f * density
+        val dip = s * 0.25f * (0.8f + 0.2f * sin(t * 2f + x0 * 5f))
+        val path = Path().apply {
+            moveTo(x - s, cy - dip)
+            quadraticTo(x - s * 0.45f, cy - dip * 1.6f, x, cy)
+            quadraticTo(x + s * 0.45f, cy - dip * 1.6f, x + s, cy - dip)
+        }
+        drawPath(path, color, style = Stroke(width = 2.2f * density, cap = StrokeCap.Round))
+    }
+}
+
+/** Indigenous Peoples' Day: two mountain ridges along the bottom. */
+private fun DrawScope.landscape(faint: Color) {
+    ridge(listOf(0f to 0.78f, 0.12f to 0.66f, 0.26f to 0.74f, 0.4f to 0.6f, 0.55f to 0.72f, 0.7f to 0.64f, 0.85f to 0.75f, 1f to 0.68f), faint.copy(alpha = 0.05f))
+    ridge(listOf(0f to 0.86f, 0.18f to 0.78f, 0.33f to 0.85f, 0.5f to 0.76f, 0.64f to 0.84f, 0.8f to 0.79f, 1f to 0.87f), faint.copy(alpha = 0.08f))
+}
+
+private fun DrawScope.ridge(points: List<Pair<Float, Float>>, color: Color) {
+    val path = Path().apply {
+        moveTo(0f, size.height)
+        points.forEach { (fx, fy) -> lineTo(fx * size.width, fy * size.height) }
+        lineTo(size.width, size.height)
+        close()
+    }
+    drawPath(path, color)
+}
+
+/** Thanksgiving: leaves drifting down, turning as they fall. */
+private fun DrawScope.leaves(layout: Layout, t: Float, colors: List<Color>) {
+    layout.leaves.forEachIndexed { i, (x, y0, len, speed) ->
+        val y = ((y0 + t * speed) % 1.1f - 0.05f) * size.height
+        val cx = x * size.width + sin(t * 0.5f + y0 * 7f) * 24 * density
+        val l = len * density
+        val color = colors[i % colors.size]
+        rotate(degrees = sin(t * 0.7f + i) * 50f + i * 30f, pivot = Offset(cx, y)) {
+            val leaf = Path().apply {
+                moveTo(cx, y - l / 2)
+                quadraticTo(cx + l * 0.42f, y, cx, y + l / 2)
+                quadraticTo(cx - l * 0.42f, y, cx, y - l / 2)
+                close()
+            }
+            drawPath(leaf, color)
+            drawLine(color.copy(alpha = color.alpha * 1.4f), Offset(cx, y - l / 2), Offset(cx, y + l * 0.62f), strokeWidth = 1.2f * density)
+        }
+    }
+}

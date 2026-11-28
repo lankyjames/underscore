@@ -78,6 +78,7 @@ fun StartupScreen(message: String) {
 
     Box(Modifier.fillMaxSize().alpha(fadeIn.value)) {
         CozyScene(Modifier.fillMaxSize())
+        HolidayBackdrop(Themes.active.decorations, Modifier.fillMaxSize(), snow = false)
         Column(
             Modifier.align(Alignment.Center).padding(top = 110.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

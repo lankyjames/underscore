@@ -80,6 +80,7 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
                     "holdok" -> holdOk()
                     "inspect" -> SpotifyNowPlaying.inspect()
                     "losesurface" -> playback.debugLoseSurface()
+                    "theme" -> uiPrefs.setTheme(intent.getStringExtra("id") ?: "midnight")
                 }
             }
         }

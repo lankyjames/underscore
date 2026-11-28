@@ -34,6 +34,7 @@ import com.lankyjames.underscore.ui.SleepTimerDialog
 import com.lankyjames.underscore.ui.StartupScreen
 import com.lankyjames.underscore.ui.ThemePickerDialog
 import com.lankyjames.underscore.ui.Themes
+import com.lankyjames.underscore.ui.HolidayBackdrop
 import androidx.core.graphics.drawable.toDrawable
 import androidx.compose.ui.graphics.toArgb
 import com.lankyjames.underscore.ui.rememberStartupStatus
@@ -193,6 +194,8 @@ class MainActivity : ComponentActivity() {
                                         containerColor = if (overVideo) AmbiencePalette.Scrim.copy(alpha = 0.6f) else MaterialTheme.colorScheme.background,
                                     ),
                                 ) {
+                                    // Holiday shapes behind the screens, but not over a playing scene.
+                                    if (!overVideo) HolidayBackdrop(Themes.active.decorations, Modifier.fillMaxSize())
                                     CompositionLocalProvider(LocalUserActivity provides ::noteInput) {
                                         Screen(state, recent, scenes, weather, nowPlaying, spotifyAccess, stats, serverStatus, spotifyRecent)
                                     }

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,9 +52,10 @@ fun ThemePickerDialog(selectedId: String, seasonalOn: Boolean, onPick: (String) 
         }
     }
     TvDialog(onDismiss = onDismiss, width = 900.dp) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
         Text("Theme", style = MaterialTheme.typography.headlineSmall, color = AmbiencePalette.Linen)
         Text(
-            if (seasonalOn) "Holiday themes switch on by themselves in their season (Settings). Outside it, your pick below is used."
+            if (seasonalOn) "Holiday themes switch on by themselves around each holiday (Settings). The rest of the year, your pick below is used."
             else "Press OK to try one; it applies straight away.",
             style = MaterialTheme.typography.bodyMedium,
             color = AmbienceTokens.TextSecondary,
@@ -62,19 +65,24 @@ fun ThemePickerDialog(selectedId: String, seasonalOn: Boolean, onPick: (String) 
             Spacer(Modifier.height(18.dp))
             Text(title.uppercase(), style = MaterialTheme.typography.labelLarge, color = AmbienceTokens.Highlight)
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                themes.forEach { theme ->
-                    Swatch(
-                        theme = theme,
-                        selected = theme.id == selectedId,
-                        onClick = { onPick(theme.id) },
-                        modifier = if (theme.id == selectedId) Modifier.focusRequester(selectedCard) else Modifier,
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                themes.chunked(4).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        row.forEach { theme ->
+                            Swatch(
+                                theme = theme,
+                                selected = theme.id == selectedId,
+                                onClick = { onPick(theme.id) },
+                                modifier = if (theme.id == selectedId) Modifier.focusRequester(selectedCard) else Modifier,
+                            )
+                        }
+                    }
                 }
             }
         }
         Spacer(Modifier.height(22.dp))
         Button(onClick = onDismiss) { Text("Done") }
+        }
     }
 }
 

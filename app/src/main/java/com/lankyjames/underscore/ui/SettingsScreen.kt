@@ -197,7 +197,7 @@ fun SettingsScreen(
                 selected = false,
                 onClick = onToggleSeasonal,
                 headlineContent = { Text("Holiday themes automatically") },
-                supportingContent = { Text("Halloween in October, Winter Holidays from December 1 to January 6; your theme the rest of the year.") },
+                supportingContent = { Text("Around each holiday: MLK Day and Labor Day weekends, July 2 to 5, Indigenous Peoples' Day weekend, Halloween (October), Thanksgiving week, Winter Holidays (Dec 1 to Jan 6). Your theme the rest of the year.") },
                 trailingContent = { Switch(checked = seasonalThemes, onCheckedChange = null) },
             )
 
