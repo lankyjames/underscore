@@ -24,7 +24,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** Which simple shapes a holiday theme scatters behind the screens. */
-enum class Decorations { NONE, WINTER, HALLOWEEN, DAWN, FIREWORKS, SUMMER, LANDSCAPE, LEAVES }
+enum class Decorations { NONE, WINTER, HALLOWEEN, DAWN, FIREWORKS, SUMMER, LANDSCAPE, LEAVES, BLOSSOMS, FIREFLIES }
 
 /**
  * Low-detail holiday shapes behind the screens: a treeline and slow snowflakes (winter),
@@ -65,6 +65,8 @@ fun HolidayBackdrop(decorations: Decorations, modifier: Modifier = Modifier, sno
             }
             Decorations.LANDSCAPE -> landscape(faint)
             Decorations.LEAVES -> leaves(layout, t, listOf(AmbiencePalette.Ember.copy(alpha = 0.18f), AmbiencePalette.Coral.copy(alpha = 0.15f)))
+            Decorations.BLOSSOMS -> blossoms(layout, t, AmbiencePalette.Ember.copy(alpha = 0.34f), faint.copy(alpha = 0.22f))
+            Decorations.FIREFLIES -> fireflies(layout, t, AmbiencePalette.Ember, faint.copy(alpha = 0.09f))
             Decorations.NONE -> Unit
         }
     }
@@ -75,6 +77,7 @@ private class Layout(r: Random) {
     val stars = List(14) { floatArrayOf(r.nextFloat(), r.nextFloat() * 0.45f, 5f + r.nextFloat() * 6f, r.nextFloat() * 6.3f) }
     val flakes = List(12) { floatArrayOf(r.nextFloat(), r.nextFloat(), 9f + r.nextFloat() * 9f, 0.012f + r.nextFloat() * 0.01f) }
     val leaves = List(14) { floatArrayOf(r.nextFloat(), r.nextFloat(), 14f + r.nextFloat() * 12f, 0.01f + r.nextFloat() * 0.01f) }
+    val flies = List(16) { floatArrayOf(r.nextFloat(), r.nextFloat(), r.nextFloat() * 6.3f, 0.08f + r.nextFloat() * 0.12f) }
     val bats = List(5) { floatArrayOf(r.nextFloat(), 0.1f + r.nextFloat() * 0.45f, 38f + r.nextFloat() * 22f, 0.006f + r.nextFloat() * 0.006f) }
 }
 
@@ -331,5 +334,61 @@ private fun DrawScope.leaves(layout: Layout, t: Float, colors: List<Color>) {
             drawPath(leaf, color)
             drawLine(color.copy(alpha = color.alpha * 1.4f), Offset(cx, y - l / 2), Offset(cx, y + l * 0.62f), strokeWidth = 1.2f * density)
         }
+    }
+}
+
+/** Spring: a few small five-petal blossoms in the bottom corners, and petals drifting down. */
+private fun DrawScope.blossoms(layout: Layout, t: Float, petal: Color, white: Color) {
+    val spots = listOf(floatArrayOf(0.03f, 0.94f, 1f), floatArrayOf(0.085f, 0.975f, 0.7f), floatArrayOf(0.94f, 0.955f, 0.85f), floatArrayOf(0.985f, 0.9f, 0.65f))
+    spots.forEach { (fx, fy, scale) ->
+        val c = Offset(fx * size.width, fy * size.height)
+        val r = 13 * density * scale
+        rotate(degrees = t * 2f + fx * 90f, pivot = c) {
+            for (i in 0 until 5) {
+                val a = i * 2 * PI / 5
+                drawCircle(petal, r * 0.62f, Offset(c.x + r * 0.6f * cos(a).toFloat(), c.y + r * 0.6f * sin(a).toFloat()))
+            }
+        }
+        drawCircle(white, r * 0.28f, c)
+    }
+    layout.leaves.forEachIndexed { i, (x, y0, len, speed) ->
+        val y = ((y0 + t * speed * 0.8f) % 1.1f - 0.05f) * size.height
+        val cx = x * size.width + sin(t * 0.6f + y0 * 9f) * 30 * density
+        val l = len * 0.55f * density
+        rotate(degrees = t * 40f * (if (i % 2 == 0) 1f else -1f) + i * 25f, pivot = Offset(cx, y)) {
+            drawOval(if (i % 3 == 0) white else petal, Offset(cx - l / 2, y - l * 0.32f), androidx.compose.ui.geometry.Size(l, l * 0.64f))
+        }
+    }
+}
+
+/** Summer: tall grass along the bottom, and fireflies wandering and glowing above it. */
+private fun DrawScope.fireflies(layout: Layout, t: Float, glow: Color, grass: Color) {
+    val blades = 70
+    for (i in 0 until blades) {
+        val f = (i + 0.5f) / blades
+        val x = f * size.width
+        val h = (40 + 50 * ((sin(i * 12.9898f) * 43758.547f) % 1f).let { if (it < 0) -it else it }) * density
+        val sway = sin(t * 0.5f + i * 0.7f) * 6 * density
+        drawPath(
+            Path().apply {
+                moveTo(x - 3 * density, size.height)
+                quadraticTo(x, size.height - h * 0.5f, x + sway, size.height - h)
+                quadraticTo(x + 1 * density, size.height - h * 0.5f, x + 3 * density, size.height)
+                close()
+            },
+            grass,
+        )
+    }
+    layout.flies.forEachIndexed { i, (x0, y0, phase, speed) ->
+        val x = (x0 + sin(t * speed + phase) * 0.04f) * size.width
+        val y = (0.45f + y0 * 0.45f + cos(t * speed * 1.3f + phase) * 0.03f) * size.height
+        val pulse = (0.5f + 0.5f * sin(t * (0.8f + speed * 2f) + phase * 3f)).let { it * it }
+        val c = Offset(x, y)
+        drawCircle(
+            androidx.compose.ui.graphics.Brush.radialGradient(listOf(glow.copy(alpha = 0.35f * pulse), glow.copy(alpha = 0f)), center = c, radius = 16 * density),
+            16 * density,
+            c,
+        )
+        drawCircle(glow.copy(alpha = 0.75f * pulse), 2.4f * density, c)
     }
 }

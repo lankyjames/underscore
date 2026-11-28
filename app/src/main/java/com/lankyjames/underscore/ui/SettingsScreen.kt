@@ -190,14 +190,14 @@ fun SettingsScreen(
                 selected = false,
                 onClick = onOpenThemes,
                 headlineContent = { Text("Theme") },
-                supportingContent = { Text("Colour palettes, plus holiday themes.") },
+                supportingContent = { Text("Colour palettes, plus season and holiday themes.") },
                 trailingContent = { Text(themeName) },
             )
             ListItem(
                 selected = false,
                 onClick = onToggleSeasonal,
-                headlineContent = { Text("Holiday themes automatically") },
-                supportingContent = { Text("Around each holiday: MLK Day and Labor Day weekends, July 2 to 5, Indigenous Peoples' Day weekend, Halloween (October), Thanksgiving week, Winter Holidays (Dec 1 to Jan 6). Your theme the rest of the year.") },
+                headlineContent = { Text("Season and holiday themes automatically") },
+                supportingContent = { Text("Spring (Mar 20 to Jun 20) and Summer (Jun 21 to Sep 22), with holidays taking over on their dates: MLK Day and Labor Day weekends, July 2 to 5, Indigenous Peoples' Day weekend, Halloween (October), Thanksgiving week, Winter Holidays (Dec 1 to Jan 6). Your theme the rest of the year.") },
                 trailingContent = { Switch(checked = seasonalThemes, onCheckedChange = null) },
             )
 

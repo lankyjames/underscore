@@ -172,7 +172,11 @@ private fun CozyScene(modifier: Modifier = Modifier) {
         )
         drawCircle(AmbiencePalette.Ember, 16 * unit, sun)
 
-        if (particles == Particles.SNOW) snow(flakes, t) else embers(embers, t, cx, cy, unit)
+        when (particles) {
+            Particles.SNOW -> snow(flakes, t)
+            Particles.EMBERS -> embers(embers, t, cx, cy, unit)
+            Particles.NONE -> Unit
+        }
 
         // The wave flows; a fainter, wider one below drifts the other way, like water.
         wave(cx, cy, 94 * unit, 7 * unit, phase = t * 0.9f, stroke = 8.5f * unit, alpha = 1f)

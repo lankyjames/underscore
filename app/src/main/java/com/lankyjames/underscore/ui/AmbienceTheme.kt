@@ -54,7 +54,8 @@ data class Palette(
 }
 
 /** What drifts through the startup scene. */
-enum class Particles { EMBERS, SNOW }
+/** NONE: the season's backdrop shapes do the moving instead (petals, fireflies). */
+enum class Particles { EMBERS, SNOW, NONE }
 
 /**
  * A theme: a palette, plus a touch for the startup scene. Contrast checked for every theme:
@@ -66,6 +67,8 @@ data class AppTheme(
     val name: String,
     val palette: Palette,
     val holiday: Boolean = false,
+    /** A season theme (spring, summer): its own group in the picker, and on for its whole season. */
+    val season: Boolean = false,
     val particles: Particles = Particles.EMBERS,
     /** Faint holiday shapes behind the screens (HolidayBackdrop). */
     val decorations: Decorations = Decorations.NONE,
@@ -150,15 +153,31 @@ object Themes {
         decorations = Decorations.LEAVES,
     )
 
-    /** Everyday themes, then holidays in calendar order. */
-    val all = listOf(Midnight, Harbor, Plum, Moss, Mlk, July4, Labor, Indigenous, Halloween, Thanksgiving, Winter)
+    val Spring = AppTheme(
+        "spring", "Spring",
+        Palette.of(Color(0xFF111A16), Color(0xFF1E2B25), Color(0xFFEBA8BA), Color(0xFFF1ECE4), Color(0xFFB7C6BD)),
+        season = true,
+        particles = Particles.NONE,
+        decorations = Decorations.BLOSSOMS,
+    )
+    val Summer = AppTheme(
+        "summer", "Summer",
+        Palette.of(Color(0xFF0E1A17), Color(0xFF1A2B25), Color(0xFFF2C552), Color(0xFFF2EEE2), Color(0xFFB5C4B5)),
+        season = true,
+        particles = Particles.NONE,
+        decorations = Decorations.FIREFLIES,
+    )
+
+    /** Everyday themes, seasons, then holidays in calendar order. */
+    val all = listOf(Midnight, Harbor, Plum, Moss, Spring, Summer, Mlk, July4, Labor, Indigenous, Halloween, Thanksgiving, Winter)
 
     fun byId(id: String?): AppTheme = all.firstOrNull { it.id == id } ?: Midnight
 
     /**
-     * The holiday theme for [date], if any (US dates). Monday holidays show over their long
-     * weekend (Saturday to Monday); Thanksgiving for its whole week (Monday to Sunday).
-     * Indigenous Peoples' Day takes precedence over Halloween's October.
+     * The seasonal or holiday theme for [date], if any (US dates). Monday holidays show over
+     * their long weekend (Saturday to Monday); Thanksgiving for its whole week (Monday to
+     * Sunday). Indigenous Peoples' Day takes precedence over Halloween's October. Outside the
+     * holidays: Spring from March 20 to June 20, Summer from June 21 to September 22.
      */
     fun seasonal(date: java.time.LocalDate): AppTheme? {
         fun nthMonday(month: Int, n: Int) =
@@ -178,6 +197,8 @@ object Themes {
                 if (!date.isBefore(thanksgiving.minusDays(3)) && !date.isAfter(thanksgiving.plusDays(3))) Thanksgiving else null
             }
             m == 12 || (m == 1 && d <= 6) -> Winter
+            date >= date.withMonth(3).withDayOfMonth(20) && date <= date.withMonth(6).withDayOfMonth(20) -> Spring
+            date >= date.withMonth(6).withDayOfMonth(21) && date <= date.withMonth(9).withDayOfMonth(22) -> Summer
             else -> null
         }
     }

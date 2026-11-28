@@ -16,17 +16,17 @@ class ThemesTest {
     }
 
     @Test fun independenceDay() {
-        assertNull(on(7, 1))
+        assertEquals(Themes.Summer, on(7, 1))
         assertEquals(Themes.July4, on(7, 4))
         assertEquals(Themes.July4, on(7, 5))
-        assertNull(on(7, 6))
+        assertEquals(Themes.Summer, on(7, 6))
     }
 
     @Test fun laborDayWeekend() { // first Monday of September 2026 is the 7th
-        assertNull(on(9, 4))
+        assertEquals(Themes.Summer, on(9, 4))
         assertEquals(Themes.Labor, on(9, 5))
         assertEquals(Themes.Labor, on(9, 7))
-        assertNull(on(9, 8))
+        assertEquals(Themes.Summer, on(9, 8))
     }
 
     @Test fun indigenousPeoplesDayBeatsHalloween() { // second Monday of October 2026 is the 12th
@@ -49,6 +49,22 @@ class ThemesTest {
         assertEquals(Themes.Winter, on(12, 1))
         assertEquals(Themes.Winter, on(1, 6))
         assertNull(on(1, 7))
+    }
+
+    @Test fun springAndSummerSeasons() {
+        assertNull(on(3, 19))
+        assertEquals(Themes.Spring, on(3, 20))
+        assertEquals(Themes.Spring, on(6, 20))
+        assertEquals(Themes.Summer, on(6, 21))
+        assertEquals(Themes.Summer, on(9, 22))
+        assertNull(on(9, 23))
+    }
+
+    @Test fun holidaysWinInsideSeasons() {
+        assertEquals(Themes.Summer, on(7, 1))
+        assertEquals(Themes.July4, on(7, 4)) // Independence Day beats Summer
+        assertEquals(Themes.Labor, on(9, 7)) // Labor Day weekend beats Summer
+        assertEquals(Themes.Summer, on(9, 8))
     }
 
     @Test fun unknownIdFallsBackToMidnight() {

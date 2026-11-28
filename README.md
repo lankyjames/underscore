@@ -30,7 +30,7 @@ Underscore plays your videos **without ever asking for audio focus**, so the fir
 - **Spotify, gently.** Track, artist and album art on the dashboard and in a corner caption, with play/pause/skip. No Spotify account linking.
 - **Sleep timer.** 15–90 minutes or "end of this track": the ambience fades out over a minute, Spotify pauses, the video stops, and the TV can sleep.
 - **Idle mode.** Leave the remote alone and the dashboard fades away to the scene with a small caption.
-- **Themes.** Four palettes plus seven holiday themes with faint, slowly drifting shapes, optionally switched on around each holiday.
+- **Themes.** Four palettes, spring and summer, and seven holiday themes with faint, slowly drifting shapes, optionally switched on by season and around each holiday.
 - **Private by design.** No analytics, no ads, no account of its own. Play history stays on the device.
 
 ## Screenshots
@@ -121,6 +121,15 @@ Settings → Look → **Theme**. Everything recolours the moment you pick one.
   </tr>
 </table>
 
+**Season themes** follow the year, with their own drifting shapes:
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/theme-spring.jpg" alt="Spring" width="410"><br><sub>Spring: blossoms and drifting petals</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/theme-summer.jpg" alt="Summer" width="410"><br><sub>Summer: fireflies over tall grass</sub></td>
+  </tr>
+</table>
+
 **Holiday themes** add faint, low-detail shapes behind the screens (never over your video), and can switch on by themselves around each holiday:
 
 <table>
@@ -141,14 +150,20 @@ Settings → Look → **Theme**. Everything recolours the moment you pick one.
   </tr>
 </table>
 
-The holiday shapes show on the startup screen too (Winter swaps the rising embers for snow):
+The shapes show on the startup screen too (Winter swaps the rising embers for snow; spring and summer let the petals and fireflies do the moving):
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/startup-winter.jpg" alt="Winter Holidays startup screen" width="410"><br><sub>Winter Holidays</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/startup-halloween.jpg" alt="Halloween startup screen" width="410"><br><sub>Halloween</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/startup-spring.jpg" alt="Spring startup screen" width="410"><br><sub>Spring</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/startup-summer.jpg" alt="Summer startup screen" width="410"><br><sub>Summer</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/startup-halloween.jpg" alt="Halloween startup screen" width="410"><br><sub>Halloween</sub></td>
+    <td align="center"><img src="docs/screenshots/startup-winter.jpg" alt="Winter Holidays startup screen" width="410"><br><sub>Winter Holidays</sub></td>
   </tr>
 </table>
+
+With **Season and holiday themes automatically** on (Settings → Look), Spring runs March 20 – June 20 and Summer June 21 – September 22; holidays take over on their own dates (MLK Day, Labor Day and Indigenous Peoples' Day weekends, July 2–5, October for Halloween, Thanksgiving week, December 1 – January 6).
 
 ## Requirements
 
@@ -211,7 +226,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 **Scenes** remember a video, its ambience volume and the Spotify playlist that was playing when you saved it. Playing a scene resumes that playlist if Spotify has it loaded. (Spotify doesn't let other apps switch playlists, so if a different one is loaded, a note tells you which to start.)
 
-**Settings** (top right of the dashboard): Plex server and library · weather town · Spotify access and the corner caption · theme and automatic holiday themes · idle mode delay (1–30 minutes, or off) · sign out.
+**Settings** (top right of the dashboard): Plex server and library · weather town · Spotify access and the corner caption · theme and automatic season and holiday themes · idle mode delay (1–30 minutes, or off) · sign out.
 
 ## Privacy
 
@@ -233,10 +248,6 @@ The interesting parts, for the curious:
 The full design notes and the phase-by-phase build log are in [`docs/`](docs).
 
 ## Roadmap
-
-**Planned**
-
-- **Spring and summer themes**, with their own background shapes, optionally on for the whole season (holiday themes still win on their dates).
 
 **Being considered**
 

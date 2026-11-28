@@ -55,13 +55,14 @@ fun ThemePickerDialog(selectedId: String, seasonalOn: Boolean, onPick: (String) 
         Column(Modifier.verticalScroll(rememberScrollState())) {
         Text("Theme", style = MaterialTheme.typography.headlineSmall, color = AmbiencePalette.Linen)
         Text(
-            if (seasonalOn) "Holiday themes switch on by themselves around each holiday (Settings). The rest of the year, your pick below is used."
+            if (seasonalOn) "Season and holiday themes switch on by themselves (Settings). The rest of the year, your pick below is used."
             else "Press OK to try one; it applies straight away.",
             style = MaterialTheme.typography.bodyMedium,
             color = AmbienceTokens.TextSecondary,
         )
-        val (holiday, everyday) = Themes.all.partition { it.holiday }
-        listOf("Everyday" to everyday, "Holidays" to holiday).forEach { (title, themes) ->
+        val everyday = Themes.all.filter { !it.holiday && !it.season }
+        listOf("Everyday" to everyday, "Seasons" to Themes.all.filter { it.season }, "Holidays" to Themes.all.filter { it.holiday })
+            .forEach { (title, themes) ->
             Spacer(Modifier.height(18.dp))
             Text(title.uppercase(), style = MaterialTheme.typography.labelLarge, color = AmbienceTokens.Highlight)
             Spacer(Modifier.height(8.dp))
