@@ -27,6 +27,7 @@ import com.lankyjames.underscore.playback.PlaybackAttempt
 import com.lankyjames.underscore.playback.PrepareResult
 import com.lankyjames.underscore.history.SceneUsage
 import com.lankyjames.underscore.history.SavedScene
+import com.lankyjames.underscore.history.Daypart
 import com.lankyjames.underscore.playback.VolumeCurve
 import com.lankyjames.underscore.weather.OpenMeteo
 import com.lankyjames.underscore.weather.WeatherNow
@@ -203,6 +204,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Saved scenes on the current server, in the order they were saved. */
     val scenes: StateFlow<List<SavedScene>> = _scenes.asStateFlow()
 
+    private val _stats = MutableStateFlow<DashboardStats?>(null)
+
+    /** The dashboard's stats line (week total, most played, time-of-day suggestion). */
+    val stats: StateFlow<DashboardStats?> = _stats.asStateFlow()
+
+    private val _serverStatus = MutableStateFlow(ServerStatus.CHECKING)
+
+    /** Whether the Plex server answered the last light check. */
+    val serverStatus: StateFlow<ServerStatus> = _serverStatus.asStateFlow()
+
+    private var serverCheckJob: Job? = null
+    private var appVisible = true
+
     private val _weather = MutableStateFlow<WeatherNow?>(null)
     val weather: StateFlow<WeatherNow?> = _weather.asStateFlow()
 
@@ -296,6 +310,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         )
         refreshRecent()
         startWeather()
+        startServerChecks()
     }
 
     // ---- Full-screen playback ---------------------------------------------------------------
@@ -645,6 +660,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Polling only runs while the app is on screen; a hidden app shouldn't churn PINs. */
     fun onAppHidden() {
+        appVisible = false
+        serverCheckJob?.cancel()
         if (_state.value is UiState.SignIn) {
             flowJob?.cancel()
             signInPaused = true
@@ -652,6 +669,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onAppVisible() {
+        appVisible = true
         if (signInPaused) {
             signInPaused = false
             runFlow { signIn() }
@@ -659,6 +677,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value is UiState.Home) {
             refreshRecent()
             startWeather()
+            startServerChecks()
         }
     }
 
@@ -967,6 +986,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (done) break
         }
         Log.i(TAG, "Library '${section.title}': ${items.size} item(s)" + (total?.let { " of $it" } ?: ""))
+        refreshStats() // the time-of-day fallback picks from the library's titles
         logAudioCensus(section, items)
         updateLibrary(section.key) { it.copy(loading = false, error = error) }
     }
@@ -986,6 +1006,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _recent.value = runCatching { history.recentScenes(12) }.getOrDefault(emptyList()).filter { it.scene.serverId == serverId }
             refreshScenes()
+            refreshStats()
+        }
+    }
+
+    private suspend fun refreshStats() {
+        val serverId = current?.serverId ?: return
+        val now = System.currentTimeMillis()
+        val daypart = Daypart.of(java.time.LocalTime.now().hour)
+        _stats.value = runCatching {
+            DashboardStats(
+                weekSeconds = history.secondsThisWeek(),
+                mostUsed = history.mostUsedScene(now - 30L * DAY_MS, serverId),
+                suggestion = Suggestions.pick(
+                    daypart,
+                    habit = history.usageByDaypart(now - 60L * DAY_MS)[daypart].orEmpty().filter { it.scene.serverId == serverId },
+                    library = library?.items.orEmpty(),
+                ),
+            )
+        }.getOrNull()
+    }
+
+    /**
+     * A light server check while the dashboard is on screen: `/identity` now and every
+     * 5 minutes (not a constant poll), stopped when the app is hidden. The stats are
+     * refreshed on the same tick, so the time-of-day suggestion follows the clock.
+     */
+    private fun startServerChecks() {
+        if (serverCheckJob?.isActive == true || !appVisible) return
+        serverCheckJob = viewModelScope.launch {
+            while (true) {
+                val server = pms ?: break
+                if (_state.value is UiState.Home) {
+                    val ok = server.ping()
+                    if ((_serverStatus.value == ServerStatus.REACHABLE) != ok) {
+                        Log.i(TAG, "Server check: '${server.connection.serverName}' ${if (ok) "reachable" else "not responding"}")
+                    }
+                    _serverStatus.value = if (ok) ServerStatus.REACHABLE else ServerStatus.UNREACHABLE
+                    refreshStats()
+                }
+                delay(SERVER_CHECK_MS)
+            }
         }
     }
 
@@ -1134,6 +1195,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TAG = "Underscore"
+        const val SERVER_CHECK_MS = 5 * 60_000L
+        const val DAY_MS = 24 * 3600_000L
         const val PAGE_SIZE = 100
         const val TEST_VIDEO_URL = "https://storage.googleapis.com/exoplayer-test-media-0/BigBuckBunny_320x180.mp4"
         /**

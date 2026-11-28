@@ -196,14 +196,14 @@ class PlayHistory(context: Context) {
     }
 
     /** The scene with the most played time since [sinceMs], or null without history. */
-    suspend fun mostUsedScene(sinceMs: Long): SceneUsage? = io {
+    suspend fun mostUsedScene(sinceMs: Long, serverId: String? = null): SceneUsage? = io {
         helper.readableDatabase.rawQuery(
             """
             SELECT server_id, library_key, rating_key, title, thumb, MAX(started_at), SUM(played_seconds) AS total
-            FROM $TABLE WHERE started_at >= ? AND played_seconds > 0
+            FROM $TABLE WHERE started_at >= ? AND played_seconds > 0 AND (? = '' OR server_id = ?)
             GROUP BY server_id, rating_key ORDER BY total DESC LIMIT 1
             """.trimIndent(),
-            arrayOf(sinceMs.toString()),
+            arrayOf(sinceMs.toString(), serverId.orEmpty(), serverId.orEmpty()), // SQLite can't bind null
         ).use { c -> if (c.moveToFirst()) usage(c) else null }
     }
 

@@ -70,6 +70,8 @@ class MainActivity : ComponentActivity() {
                 val recent by viewModel.recent.collectAsStateWithLifecycle()
                 val weather by viewModel.weather.collectAsStateWithLifecycle()
                 val scenes by viewModel.scenes.collectAsStateWithLifecycle()
+                val stats by viewModel.stats.collectAsStateWithLifecycle()
+                val serverStatus by viewModel.serverStatus.collectAsStateWithLifecycle()
                 val nowPlaying by SpotifyNowPlaying.state.collectAsStateWithLifecycle()
                 val spotifyAccess by SpotifyNowPlaying.access.collectAsStateWithLifecycle()
                 val active = playback.isActive
@@ -105,7 +107,7 @@ class MainActivity : ComponentActivity() {
                                 containerColor = if (overVideo) AmbiencePalette.Scrim.copy(alpha = 0.6f) else MaterialTheme.colorScheme.background,
                             ),
                         ) {
-                            Screen(state, recent, scenes, weather, nowPlaying, spotifyAccess)
+                            Screen(state, recent, scenes, weather, nowPlaying, spotifyAccess, stats, serverStatus)
                         }
                     }
 
@@ -125,6 +127,8 @@ class MainActivity : ComponentActivity() {
         weather: com.lankyjames.underscore.weather.WeatherNow?,
         nowPlaying: NowPlaying?,
         spotifyAccess: Boolean,
+        stats: com.lankyjames.underscore.ui.DashboardStats?,
+        serverStatus: com.lankyjames.underscore.ui.ServerStatus,
     ) {
         when (state) {
             is UiState.Loading -> LoadingScreen(state)
@@ -154,6 +158,8 @@ class MainActivity : ComponentActivity() {
                 onRenameScene = viewModel::renameScene,
                 onDeleteScene = viewModel::deleteScene,
                 onSaveRecent = viewModel::saveRecentAsScene,
+                stats = stats,
+                serverStatus = serverStatus,
             )
             is UiState.Settings -> {
                 BackHandler { viewModel.goHome() }

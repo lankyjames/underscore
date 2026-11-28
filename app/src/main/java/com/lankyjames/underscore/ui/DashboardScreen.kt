@@ -28,7 +28,9 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +98,8 @@ fun DashboardScreen(
     onRenameScene: (SavedScene, String) -> Unit,
     onDeleteScene: (SavedScene) -> Unit,
     onSaveRecent: (SceneUsage) -> Unit,
+    stats: DashboardStats?,
+    serverStatus: ServerStatus,
 ) {
     val heroButton = remember { FocusRequester() }
     val firstScene = remember { FocusRequester() }
@@ -165,6 +169,7 @@ fun DashboardScreen(
             onPlayScene = onPlayScene,
             onOpenLibrary = onOpenLibrary,
         )
+        StatsStrip(stats, state.serverName, serverStatus, Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp))
         RowTitle("Scenes")
         if (scenes.isEmpty()) {
             Text(
@@ -231,7 +236,7 @@ fun DashboardScreen(
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "${state.serverName}${state.userName?.let { "  ·  Signed in as $it" } ?: ""}",
+            state.userName?.let { "Signed in to Plex as $it" } ?: "",
             style = MaterialTheme.typography.bodySmall,
             color = AmbienceTokens.TextSecondary.copy(alpha = 0.7f),
             modifier = Modifier.padding(horizontal = 12.dp),
@@ -394,6 +399,42 @@ private fun Hero(
             onControlsGone = { scope.launch { focusWhenReady(focus) } },
             modifier = Modifier.width(340.dp),
         )
+    }
+}
+
+/**
+ * One quiet line under the hero: this week's ambience time, most played, a time-of-day pick,
+ * and the Plex server's status (a small dot: Sage when it answers, Coral when it doesn't).
+ */
+@Composable
+private fun StatsStrip(stats: DashboardStats?, serverName: String, status: ServerStatus, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.bodyMedium
+    val quiet = AmbienceTokens.TextSecondary
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        val parts = buildList {
+            if (stats != null) {
+                add(if (stats.weekSeconds > 0) "${ambienceTime(stats.weekSeconds)} of ambience this week" else "No ambience yet this week")
+                stats.mostUsed?.let { add("Most played: ${it.scene.title}") }
+                add("${stats.suggestion.daypart.label}: ${stats.suggestion.text}")
+            }
+        }
+        Text(
+            parts.joinToString("   ·   "),
+            style = style,
+            color = quiet,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (parts.isNotEmpty()) Text("   ·   ", style = style, color = quiet)
+        val (dot, label) = when (status) {
+            ServerStatus.CHECKING -> AmbienceTokens.TextSecondary to "$serverName: checking…"
+            ServerStatus.REACHABLE -> AmbiencePalette.Sage to "$serverName: online"
+            ServerStatus.UNREACHABLE -> AmbiencePalette.Coral to "$serverName: not responding"
+        }
+        Box(Modifier.size(8.dp).background(dot, CircleShape))
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = style, color = if (status == ServerStatus.UNREACHABLE) AmbiencePalette.Coral else quiet, maxLines = 1)
     }
 }
 

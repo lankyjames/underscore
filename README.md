@@ -18,6 +18,7 @@ The Plex app can't do this: it takes Android's audio focus and pauses whenever S
 3. From then on the app opens to the **dashboard**:
    - **Header:** clock, date and weather.
    - **Hero:** your current or last scene, with **Resume** focused, so one OK press brings it back. Beside it, what Spotify is playing (album art, track, artist) with previous / play-pause / next buttons.
+   - **Stats line** (under the hero): ambience time this week, most played (30 days), a time-of-day pick, and whether your Plex server is online.
    - **Scenes:** your saved scenes (a video plus its ambience volume). OK plays one at its volume. Hold OK for Play / Rename / Delete.
    - **Recent ambience:** the scenes you've played lately.
    - **Browse:** one card per library, opening its grid.

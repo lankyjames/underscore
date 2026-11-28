@@ -13,6 +13,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /** Calls to one Plex Media Server over the connection chosen in [ServerConnector]. */
 class PmsApi(
@@ -21,6 +22,20 @@ class PmsApi(
     val connection: ServerConnection,
 ) {
     data class Page(val items: List<PlexMetadata>, val totalSize: Int?)
+
+    /**
+     * A light reachability check for the dashboard: `GET /identity` (tiny, no library work)
+     * with a short timeout. True on HTTP 200; false on any error or timeout.
+     */
+    suspend fun ping(): Boolean = withContext(Dispatchers.IO) {
+        val builder = Request.Builder().url("${connection.uri}/identity")
+        info.applyTo(builder, connection.accessToken)
+        runCatching {
+            pingClient.newCall(builder.build()).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
+    }
+
+    private val pingClient by lazy { http.newBuilder().callTimeout(6, TimeUnit.SECONDS).build() }
 
     /** `GET /library/sections/all`, filtered to movie and show libraries. */
     suspend fun videoLibraries(): List<LibrarySection> =
