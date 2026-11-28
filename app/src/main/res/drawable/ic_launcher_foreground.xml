@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive icon foreground: a setting sun over two waves. Same art as the TV banner. -->
+<!-- Adaptive icon foreground: ember sun over a Linen wave (the banner motif), inside the 66 dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#33F4B860" android:pathData="M54,52m-26,0a26,26 0,1 1,52 0a26,26 0,1 1,-52 0" />
-    <path android:fillColor="#F4B860" android:pathData="M54,52m-17,0a17,17 0,1 1,34 0a17,17 0,1 1,-34 0" />
-    <path android:fillColor="#4FA3A5" android:pathData="M0,62 C20,52 38,52 54,62 S88,72 108,62 L108,108 L0,108 Z" />
-    <path android:fillColor="#2E6F7A" android:pathData="M0,74 C20,64 38,64 54,74 S88,84 108,74 L108,108 L0,108 Z" />
+    <path android:fillColor="#D6905D" android:pathData="M62.00,44.50 m-10.00,0 a10.00,10.00 0 1,1 20.00,0 a10.00,10.00 0 1,1 -20.00,0" />
+    <path android:strokeColor="#EDE6DA" android:strokeWidth="5.5" android:strokeLineCap="round" android:pathData="M26.00,64.00 C29.85,59.50 36.15,59.50 40.00,64.00 C43.85,68.50 50.15,68.50 54.00,64.00 C57.85,59.50 64.15,59.50 68.00,64.00 C71.85,68.50 78.15,68.50 82.00,64.00" />
 </vector>

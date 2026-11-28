@@ -71,6 +71,8 @@ Running record of where the project stands. Update at the end of every phase.
 
 ## Log
 
+- **2026-11-27** — Branding redone in the palette: vector TV banner (160×90 dp = 320×180 px at xhdpi; ember sun over a Linen wave plus the Source Serif 4 wordmark as outlines) and an adaptive icon (Pine background, motif foreground, monochrome layer). Android TV docs checked: text is required in the banner, 320×180 px at xhdpi, and TV doesn't use themed icons. The first version read as a person (dot centered over a single wave), so the sun moved off-center over a two-crest wave; then everything was enlarged for couch distance. Verified in the Shield's Favorite Apps row after refreshing the launcher's banner cache.
+
 - **2026-11-27** — Spotify Level 1 spike: notification access isn't in the Shield's Settings, so it's granted via adb; reading (track, art, state) and control (pause and resume) confirmed on the Shield.
 
 - **2026-11-27** — Applied the Midnight Pine & Ember theme (`AmbienceTheme`) to every screen, following DESIGN.md's "Applying it" table: Pine background (set explicitly, because tv-material's `Surface` defaults to the Surface color), Linen focus ring and glow on cards, deep ember "Last played" tag, ember link and code on sign-in, coral errors, Linen focus disc with a Pine glyph and ember status text in the playback overlay, black scrims over video. Checked on the Shield: grid, top bar focus, playback overlay.

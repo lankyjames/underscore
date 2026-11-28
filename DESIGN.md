@@ -71,9 +71,17 @@ These are the hard-coded colors that the tokens replace. All edits are mechanica
 | `PlayerOverlay.kt` | control focus disc (white 92%, `Ink` glyph) and hint text | `AmbienceTokens.FocusRing` (Linen) with a Pine glyph / `HintText` |
 | `PlayerOverlay.kt` | error panel `Color(0xF01C2127)` | `AmbienceTokens.PanelOverVideo` |
 | `PlayerOverlay.kt` | black gradient scrim | keep |
-| `res/values/colors.xml` | `ic_launcher_background` `#12293A` | `#091B1B` (and re-render the banner on pine) |
+| `res/values/colors.xml` | `ic_launcher_background` `#12293A` | done: replaced by the vector layers in "Branding" below |
 
 After applying: check every screen on the Shield, especially focus on fire and sunset thumbnails, the sign-in code and QR panel, and the overlay over a bright scene.
+
+## Branding
+
+- **Motif:** an ember sun setting over a Linen wave. The wave is the "underscore" under the scene, and also water; the sun is the warmth of fire or a sunset. It's offset to the right and sits just above the crest, so it reads as a sun over water rather than a head and shoulders.
+- **Wordmark:** "Underscore" in **Source Serif 4** (the heading face from "Type"), stored as vector outlines so no font ships in the app.
+- **TV banner** (`drawable/tv_banner.xml`): a vector at 160×90 dp, which is 320×180 px at xhdpi as the Android TV docs require ("Text must be included in the image"). It's flat Pine, with the motif on the left and the wordmark on the right, 16-unit side margins, and no border (the docs warn borders get cropped). Checked on the Shield: the TV launcher accepts a vector banner. It caches banners, so after changing one, force-stop `com.google.android.tvlauncher` to refresh it.
+- **Launcher icon** (`mipmap-anydpi/ic_launcher.xml`): adaptive, with a flat Pine background vector, the motif as the foreground inside the 66 dp safe zone, and a white monochrome layer. Android TV doesn't use themed icons, so the monochrome layer only matters on other devices.
+- **Sources:** `tools/branding/` holds the shape helpers, the wordmark path and an SVG preview.
 
 ## Home screen (backlog item)
 

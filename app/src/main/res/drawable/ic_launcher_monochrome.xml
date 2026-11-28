@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome layer for themed icons (phones). Android TV does not use themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M62.00,44.50 m-10.00,0 a10.00,10.00 0 1,1 20.00,0 a10.00,10.00 0 1,1 -20.00,0" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round" android:pathData="M26.00,64.00 C29.85,59.50 36.15,59.50 40.00,64.00 C43.85,68.50 50.15,68.50 54.00,64.00 C57.85,59.50 64.15,59.50 68.00,64.00 C71.85,68.50 78.15,68.50 82.00,64.00" />
+</vector>
