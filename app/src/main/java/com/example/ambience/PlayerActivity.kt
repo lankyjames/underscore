@@ -25,6 +25,7 @@ import com.example.ambience.ui.VolumeToast
 import androidx.tv.material3.darkColorScheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.log10
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -50,7 +51,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import com.example.ambience.playback.AudioLevelMeter
-import com.example.ambience.playback.BoostLimiter
+import com.example.ambience.playback.AmbienceLeveler
 import com.example.ambience.playback.PlaybackAttempt
 import com.example.ambience.playback.PlaybackHolder
 import com.example.ambience.playback.PlaybackRequest
@@ -81,7 +82,7 @@ class PlayerActivity : ComponentActivity() {
     private var player by mutableStateOf<ExoPlayer?>(null)
     private var volumePercent by mutableIntStateOf(VolumeCurve.DEFAULT_PERCENT)
     private var request by mutableStateOf<PlaybackRequest?>(null)
-    private var boostLimiter: BoostLimiter? = null
+    private var leveler: AmbienceLeveler? = null
     private var attempt: PlaybackAttempt? = null
     private var consecutiveFailures = 0
     private var started = false
@@ -206,11 +207,10 @@ class PlayerActivity : ComponentActivity() {
 
     private fun setVideoVolume(percent: Int) {
         volumePercent = VolumeCurve.clamp(percent)
-        player?.volume = VolumeCurve.gainFor(volumePercent)
-        boostLimiter?.gain = VolumeCurve.boostFor(volumePercent)
+        leveler?.userGain = VolumeCurve.amplitude(volumePercent)
         prefs.edit { putInt(KEY_VOLUME_PERCENT, volumePercent) }
         volumeChangeCount++
-        Log.i(TAG, "Video volume $volumePercent% (gain=${"%.3f".format(VolumeCurve.gainFor(volumePercent))}, boost=${"%.1f".format(VolumeCurve.boostDb(volumePercent))} dB)")
+        Log.i(TAG, "Video volume $volumePercent% (${"%+.1f".format(20 * log10(VolumeCurve.amplitude(volumePercent).coerceAtLeast(1e-6f)))} dB vs music level)")
     }
 
     private fun togglePause() {
@@ -387,12 +387,12 @@ class PlayerActivity : ComponentActivity() {
                 .setAudioProcessors(
                     arrayOf(
                         TeeAudioProcessor(AudioLevelMeter("source")),
-                        BoostLimiter().also {
-                            it.gain = VolumeCurve.boostFor(volumePercent)
-                            boostLimiter = it
+                        // Levels to music loudness, applies the ambience volume, limits peaks.
+                        AmbienceLeveler().also {
+                            it.userGain = VolumeCurve.amplitude(volumePercent)
+                            leveler = it
                         },
-                        // After the boost, before ExoPlayer's 0-100% volume is applied.
-                        TeeAudioProcessor(AudioLevelMeter("after boost")),
+                        TeeAudioProcessor(AudioLevelMeter("output")),
                     ),
                 )
                 .setEnableFloatOutput(false)
@@ -439,7 +439,8 @@ class PlayerActivity : ComponentActivity() {
                         }
                     }
                 })
-                volume = VolumeCurve.gainFor(volumePercent)
+                // All volume handling is in AmbienceLeveler, before its limiter.
+                volume = 1f
                 repeatMode = Player.REPEAT_MODE_ONE
                 setMediaItem(
                     MediaItem.Builder()
@@ -548,7 +549,8 @@ class PlayerActivity : ComponentActivity() {
         const val TAG_EVENTS = "Ambience-Events"
 
         const val PREFS_NAME = "poc"
-        const val KEY_VOLUME_PERCENT = "video_volume_percent"
+        /** New key for the leveled 0–150% scale; the old 0–200% "video_volume_percent" meant something else. */
+        const val KEY_VOLUME_PERCENT = "ambience_level_percent"
         const val MAX_RETRIES = 5
     }
 }

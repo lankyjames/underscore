@@ -275,7 +275,7 @@ private fun clock(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }
 
-/** A focusable 0–200% bar; Left/Right step it. The tick marks 100% (the file's own level). */
+/** A focusable 0–150% bar; Left/Right step it. The tick marks 100% (music loudness). */
 @Composable
 private fun VolumeSlider(percent: Int, onStep: (Int) -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
@@ -323,15 +323,16 @@ private fun VolumeBar(percent: Int, modifier: Modifier = Modifier, bright: Boole
                 .fillMaxWidth(percent / VolumeCurve.MAX_PERCENT.toFloat())
                 .background(if (percent > 100) Amber else Color.White.copy(alpha = if (bright) 1f else 0.8f), RoundedCornerShape(4.dp)),
         )
-        // 100% tick.
-        Box(
-            Modifier
-                .align(Alignment.Center)
-                .offset(y = 0.dp)
-                .width(2.dp)
-                .height(16.dp)
-                .background(Color.White.copy(alpha = 0.6f)),
-        )
+        // Tick at 100% (music loudness).
+        Box(Modifier.fillMaxWidth(100f / VolumeCurve.MAX_PERCENT).align(Alignment.CenterStart)) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(2.dp)
+                    .height(16.dp)
+                    .background(Color.White.copy(alpha = 0.6f)),
+            )
+        }
     }
 }
 
