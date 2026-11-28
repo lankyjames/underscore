@@ -37,7 +37,7 @@ The Plex app can't do this: it takes Android's audio focus and pauses whenever S
 - **Spotify:** access status (with the one-time grant command if it's missing) and the **Spotify caption during playback** switch.
 - **Sleep timer** (header button with the moon, or the moon in the playback overlay): 15, 30, 60 or 90 minutes, or the end of the current Spotify track. The time left shows on the header button, in the overlay and in the idle caption. When it ends, the ambience fades out over a minute, Spotify pauses, and the video stops, so the Shield can sleep. "End of this track" pauses Spotify just before the song ends, then fades the ambience. Open it again to cancel; cancelling during the fade brings the volume straight back. Debug builds add a 30-second test timer with a 10-second fade.
 
-**Idle mode:** 1, 2, 5, 10, 15 or 30 minutes, or off (OK steps through them).
+- **Idle mode:** 1, 2, 5, 10, 15 or 30 minutes, or off (OK steps through them).
 - **Theme:** Midnight Pine & Ember (default), Harbor Night, Plum & Rose, Charcoal & Moss, and holiday themes (Winter Holidays with snow, Halloween). OK on a swatch applies it at once. **Holiday themes automatically** switches to Halloween in October and Winter Holidays from December 1 to January 6.
 - **Sign out.**
 
