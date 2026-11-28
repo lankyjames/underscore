@@ -106,7 +106,7 @@ private fun Swatch(theme: AppTheme, selected: Boolean, onClick: () -> Unit, modi
                 Column(
                     Modifier.fillMaxWidth().background(p.surface, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
-                    Text("Aa  Underscore", style = MaterialTheme.typography.titleSmall, color = p.linen, maxLines = 1)
+                    Text("Crackling Fireplace", style = MaterialTheme.typography.titleSmall, color = p.linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("Now playing", style = MaterialTheme.typography.bodySmall, color = p.mist, maxLines = 1)
                 }
                 Box(Modifier.align(Alignment.BottomStart).size(22.dp).background(p.ember, CircleShape))
