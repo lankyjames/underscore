@@ -47,6 +47,7 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        uiPrefs.applyTheme() // before any screen draws
         SpotifyNowPlaying.start(this)
         spotifyLibrary.start()
         logHistorySummary()

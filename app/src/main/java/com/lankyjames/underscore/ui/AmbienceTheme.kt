@@ -1,72 +1,197 @@
 package com.lankyjames.underscore.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.tv.material3.ColorScheme
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
 
 /**
- * Midnight Pine & Ember: the app's one palette (dark only). See DESIGN.md for the roles,
- * contrast figures and the rules (notably: card focus rings are off-white, never ember).
- *
- * Five base colors; everything else is mixed from them.
+ * A palette: five base colors plus the colors mixed from them. Every theme fills the same
+ * roles, so screens never change; only the values do. Dark only (it's a TV in a dim room).
+ */
+data class Palette(
+    val pine: Color, // background
+    val surface: Color, // panels, dialogs
+    val ember: Color, // accent
+    val linen: Color, // primary text, focus ring
+    val mist: Color, // secondary text
+    val band: Color,
+    val surfaceRaised: Color,
+    val surfaceFocus: Color,
+    val hairline: Color,
+    val outline: Color,
+    val emberLine: Color,
+    val emberDeep: Color,
+    val onEmber: Color,
+) {
+    companion object {
+        /** Derives the mixed colors from the five base colors (the same recipe as Midnight Pine). */
+        fun of(background: Color, surface: Color, accent: Color, text: Color, secondary: Color): Palette {
+            val raised = lerp(surface, text, 0.12f)
+            return Palette(
+                pine = background,
+                surface = surface,
+                ember = accent,
+                linen = text,
+                mist = secondary,
+                band = lerp(background, surface, 0.22f),
+                surfaceRaised = raised,
+                surfaceFocus = lerp(surface, raised, 0.5f),
+                hairline = lerp(background, text, 0.16f),
+                outline = lerp(background, text, 0.34f),
+                emberLine = lerp(background, accent, 0.55f),
+                emberDeep = lerp(background, accent, 0.40f),
+                onEmber = lerp(background, Color.Black, 0.2f),
+            )
+        }
+    }
+}
+
+/** What drifts through the startup scene. */
+enum class Particles { EMBERS, SNOW }
+
+/**
+ * A theme: a palette, plus a touch for the startup scene. Contrast checked for every theme:
+ * text on background at least 14:1, secondary text on panels at least 7.5:1, accent on
+ * background at least 6:1 (WCAG AA needs 4.5:1).
+ */
+data class AppTheme(
+    val id: String,
+    val name: String,
+    val palette: Palette,
+    val holiday: Boolean = false,
+    val particles: Particles = Particles.EMBERS,
+)
+
+object Themes {
+    /** Midnight Pine & Ember, the original (exact values from DESIGN.md, mixed in OKLab). */
+    val Midnight = AppTheme(
+        id = "midnight",
+        name = "Midnight Pine & Ember",
+        palette = Palette(
+            pine = Color(0xFF091B1B),
+            surface = Color(0xFF132E2C),
+            ember = Color(0xFFD6905D),
+            linen = Color(0xFFEDE6DA),
+            mist = Color(0xFFA9C1BB),
+            band = Color(0xFF0B1F1F),
+            surfaceRaised = Color(0xFF2B413E),
+            surfaceFocus = Color(0xFF1E3A37),
+            hairline = Color(0xFF283735),
+            outline = Color(0xFF4E5855),
+            emberLine = Color(0xFF745940),
+            emberDeep = Color(0xFF5C4130),
+            onEmber = Color(0xFF071717),
+        ),
+    )
+
+    val Harbor = AppTheme(
+        "harbor", "Harbor Night",
+        Palette.of(Color(0xFF0B1421), Color(0xFF172536), Color(0xFFE3AE6F), Color(0xFFECE7DF), Color(0xFFA9B6C6)),
+    )
+    val Plum = AppTheme(
+        "plum", "Plum & Rose",
+        Palette.of(Color(0xFF16111B), Color(0xFF251C2D), Color(0xFFDE9FB4), Color(0xFFEFE8EB), Color(0xFFBBADBF)),
+    )
+    val Moss = AppTheme(
+        "moss", "Charcoal & Moss",
+        Palette.of(Color(0xFF111311), Color(0xFF1E221E), Color(0xFFBCC77E), Color(0xFFE9E7DF), Color(0xFFAFB4A8)),
+    )
+    val Winter = AppTheme(
+        "winter", "Winter Holidays",
+        Palette.of(Color(0xFF0A1913), Color(0xFF14291F), Color(0xFFE86F80), Color(0xFFF1EEE6), Color(0xFFB3C8BD)),
+        holiday = true,
+        particles = Particles.SNOW,
+    )
+    val Halloween = AppTheme(
+        "halloween", "Halloween",
+        Palette.of(Color(0xFF120D16), Color(0xFF211829), Color(0xFFEC8A3C), Color(0xFFEEE4D4), Color(0xFFB6A8C2)),
+        holiday = true,
+    )
+
+    val all = listOf(Midnight, Harbor, Plum, Moss, Winter, Halloween)
+
+    fun byId(id: String?): AppTheme = all.firstOrNull { it.id == id } ?: Midnight
+
+    /** The holiday theme for [date], if it's in a holiday season: Halloween in October, winter Dec 1–Jan 6. */
+    fun seasonal(date: java.time.LocalDate): AppTheme? = when {
+        date.monthValue == 10 -> Halloween
+        date.monthValue == 12 || (date.monthValue == 1 && date.dayOfMonth <= 6) -> Winter
+        else -> null
+    }
+
+    /** The theme on screen. Compose state, so everything recolors the moment it changes. */
+    var active: AppTheme by mutableStateOf(Midnight)
+}
+
+/**
+ * The palette's roles by name, read from the active theme. Reading one in a composable
+ * subscribes to theme changes, so screens recolor live. Names are from the original palette.
  */
 object AmbiencePalette {
+    private val p: Palette get() = Themes.active.palette
+
     // Base
-    val Pine = Color(0xFF091B1B)        // background
-    val Surface = Color(0xFF132E2C)     // panels, dialogs
-    val Ember = Color(0xFFD6905D)       // accent
-    val Linen = Color(0xFFEDE6DA)       // primary text, focus ring
-    val Mist = Color(0xFFA9C1BB)        // secondary text
+    val Pine: Color get() = p.pine
+    val Surface: Color get() = p.surface
+    val Ember: Color get() = p.ember
+    val Linen: Color get() = p.linen
+    val Mist: Color get() = p.mist
 
-    // Derived (OKLab mixes of the base colors)
-    val Band = Color(0xFF0B1F1F)        // 22% surface over pine: alternate row bands
-    val SurfaceRaised = Color(0xFF2B413E) // surface + 12% linen: placeholders, raised panels
-    val SurfaceFocus = Color(0xFF1E3A37)  // between surface and raised: focused rows/list items
-    val Hairline = Color(0xFF283735)    // 16% linen over pine: dividers
-    val Outline = Color(0xFF4E5855)     // 34% linen over pine: outlines, unfocused borders
-    val EmberLine = Color(0xFF745940)   // 55% ember over pine: accent borders
-    val EmberDeep = Color(0xFF5C4130)   // ember container (selected chips, "Last played" tag)
-    val OnEmber = Color(0xFF071717)     // text on ember
+    // Derived
+    val Band: Color get() = p.band
+    val SurfaceRaised: Color get() = p.surfaceRaised
+    val SurfaceFocus: Color get() = p.surfaceFocus
+    val Hairline: Color get() = p.hairline
+    val Outline: Color get() = p.outline
+    val EmberLine: Color get() = p.emberLine
+    val EmberDeep: Color get() = p.emberDeep
+    val OnEmber: Color get() = p.onEmber
 
-    // Status (added for the app; checked against Pine and Surface)
+    // Status (the same in every theme; checked against each background and panel)
     val Coral = Color(0xFFE8836F)       // errors
     val CoralDeep = Color(0xFF5A2A24)   // error container
     val CoralPale = Color(0xFFF6D5CC)   // text on error container
     val Sage = Color(0xFF8CC5A0)        // connected / OK
 
-    // Over video: neutral black, not pine (pine scrims make video look muddy)
+    // Over video: neutral black, not the background (tinted scrims make video look muddy)
     val Scrim = Color.Black
 }
 
 /** Non-Material roles the screens need. Use these instead of hard-coded colors. */
 object AmbienceTokens {
     /** Card and symbol-button focus ring + glow. Off-white so it shows on fire/sunset thumbnails. */
-    val FocusRing = AmbiencePalette.Linen
-    val FocusGlow = AmbiencePalette.Linen.copy(alpha = 0.25f)
+    val FocusRing: Color get() = AmbiencePalette.Linen
+    val FocusGlow: Color get() = AmbiencePalette.Linen.copy(alpha = 0.25f)
     /** Thumbnail placeholder (was 0xFF2A2F36). */
-    val Placeholder = AmbiencePalette.SurfaceRaised
+    val Placeholder: Color get() = AmbiencePalette.SurfaceRaised
     /** Floating panels and error dialogs over video (was 0xF01C2127). */
-    val PanelOverVideo = AmbiencePalette.Surface.copy(alpha = 0.94f)
+    val PanelOverVideo: Color get() = AmbiencePalette.Surface.copy(alpha = 0.94f)
     /** Busy/status text in the playback overlay (was Amber 0xFFF4B860). */
-    val StatusText = AmbiencePalette.Ember
+    val StatusText: Color get() = AmbiencePalette.Ember
     /** Focused-control name in the playback overlay (was Cyan 0xFF7FE3FF). */
-    val HintText = AmbiencePalette.Linen
+    val HintText: Color get() = AmbiencePalette.Linen
     /** Links and codes on the sign-in screen (was Plex gold 0xFFE5A00D). */
-    val Highlight = AmbiencePalette.Ember
+    val Highlight: Color get() = AmbiencePalette.Ember
     /** Error text (was 0xFFFF8A80). */
-    val ErrorText = AmbiencePalette.Coral
+    val ErrorText: Color get() = AmbiencePalette.Coral
     /** Secondary text (replaces Color.White.copy(alpha = 0.65f) and similar). */
-    val TextSecondary = AmbiencePalette.Mist
+    val TextSecondary: Color get() = AmbiencePalette.Mist
 }
 
-val AmbienceColorScheme: ColorScheme = darkColorScheme(
+/** The Material roles for the active theme. */
+private fun colorScheme(): ColorScheme = darkColorScheme(
     primary = AmbiencePalette.Ember,
     onPrimary = AmbiencePalette.OnEmber,
     primaryContainer = AmbiencePalette.EmberDeep,
     onPrimaryContainer = AmbiencePalette.Linen,
-    inversePrimary = Color(0xFF8A5530),
+    inversePrimary = AmbiencePalette.EmberLine,
     secondary = AmbiencePalette.Mist,
     onSecondary = AmbiencePalette.OnEmber,
     secondaryContainer = AmbiencePalette.SurfaceRaised,
@@ -100,5 +225,7 @@ val AmbienceColorScheme: ColorScheme = darkColorScheme(
  */
 @Composable
 fun AmbienceTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = AmbienceColorScheme, content = content)
+    val theme = Themes.active
+    val scheme = remember(theme) { colorScheme() }
+    MaterialTheme(colorScheme = scheme, content = content)
 }

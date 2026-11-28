@@ -118,6 +118,7 @@ fun StartupScreen(message: String) {
 
 private class Star(val x: Float, val y: Float, val size: Float, val speed: Float, val phase: Float)
 private class Ember(val x: Float, val drift: Float, val speed: Float, val phase: Float, val size: Float)
+private class Flake(val x: Float, val speed: Float, val phase: Float, val size: Float, val sway: Float)
 
 /** The animated logo scene. Redraws every frame, but only in the draw phase. */
 @Composable
@@ -135,6 +136,12 @@ private fun CozyScene(modifier: Modifier = Modifier) {
         val r = Random(11)
         List(9) { Ember(r.nextFloat() * 2 - 1, r.nextFloat() * 2 - 1, 0.035f + r.nextFloat() * 0.03f, r.nextFloat(), 1.2f + r.nextFloat() * 1.6f) }
     }
+
+    val flakes = remember {
+        val r = Random(13)
+        List(70) { Flake(r.nextFloat(), 0.025f + r.nextFloat() * 0.035f, r.nextFloat(), 1f + r.nextFloat() * 2.2f, r.nextFloat() * 6.3f) }
+    }
+    val particles = Themes.active.particles
 
     Canvas(modifier) {
         val t = time
@@ -164,7 +171,7 @@ private fun CozyScene(modifier: Modifier = Modifier) {
         )
         drawCircle(AmbiencePalette.Ember, 16 * unit, sun)
 
-        embers(embers, t, cx, cy, unit)
+        if (particles == Particles.SNOW) snow(flakes, t) else embers(embers, t, cx, cy, unit)
 
         // The wave flows; a fainter, wider one below drifts the other way, like water.
         wave(cx, cy, 94 * unit, 7 * unit, phase = t * 0.9f, stroke = 8.5f * unit, alpha = 1f)
@@ -180,6 +187,16 @@ private fun DrawScope.embers(embers: List<Ember>, t: Float, cx: Float, cy: Float
         val y = cy - 4 * unit - life * 120 * unit
         val alpha = (if (life < 0.15f) life / 0.15f else 1f - (life - 0.15f) / 0.85f) * 0.8f
         drawCircle(AmbiencePalette.Ember.copy(alpha = alpha.coerceIn(0f, 1f)), it.size * density, Offset(x, y))
+    }
+}
+
+/** Winter: slow snow across the whole sky, swaying as it falls. */
+private fun DrawScope.snow(flakes: List<Flake>, t: Float) {
+    flakes.forEach {
+        val fall = (it.phase + t * it.speed) % 1f
+        val x = it.x * size.width + sin(t * 0.6f + it.sway) * 14 * density
+        val y = -10 * density + fall * (size.height + 20 * density)
+        drawCircle(AmbiencePalette.Linen.copy(alpha = 0.35f + 0.4f * (it.size / 3.2f)), it.size * density, Offset(x, y))
     }
 }
 

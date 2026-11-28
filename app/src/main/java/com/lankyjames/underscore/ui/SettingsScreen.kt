@@ -76,6 +76,10 @@ fun SettingsScreen(
     onToggleCaption: () -> Unit,
     idleMinutes: Int,
     onNextIdle: () -> Unit,
+    themeName: String,
+    seasonalThemes: Boolean,
+    onOpenThemes: () -> Unit,
+    onToggleSeasonal: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
@@ -179,6 +183,22 @@ fun SettingsScreen(
                 headlineContent = { Text("Spotify caption during playback") },
                 supportingContent = { Text("The track, artist and album art in the bottom-left corner of full-screen video.") },
                 trailingContent = { Switch(checked = captionOn && spotifyAccess, onCheckedChange = null) },
+            )
+
+            SectionTitle("Look")
+            ListItem(
+                selected = false,
+                onClick = onOpenThemes,
+                headlineContent = { Text("Theme") },
+                supportingContent = { Text("Colour palettes, plus holiday themes.") },
+                trailingContent = { Text(themeName) },
+            )
+            ListItem(
+                selected = false,
+                onClick = onToggleSeasonal,
+                headlineContent = { Text("Holiday themes automatically") },
+                supportingContent = { Text("Halloween in October, Winter Holidays from December 1 to January 6; your theme the rest of the year.") },
+                trailingContent = { Switch(checked = seasonalThemes, onCheckedChange = null) },
             )
 
             SectionTitle("Dashboard")

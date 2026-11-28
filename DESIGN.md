@@ -1,6 +1,6 @@
 # Underscore — design
 
-Visual direction for the app, written 2026-11-27. The palette is **Midnight Pine & Ember**: deep pine greens, warm linen text and one ember accent, calm next to fire and nature footage. The code is in `app/src/main/java/com/lankyjames/underscore/ui/AmbienceTheme.kt`.
+Visual direction for the app, written 2026-11-27. **Themes (2026-11-28):** Midnight Pine & Ember below is the default; Settings → Theme also offers Harbor Night, Plum & Rose, Charcoal & Moss, and the holiday themes Winter Holidays (snow on the startup screen) and Halloween, optionally switched on in their season. Each theme fills the same roles with its own five base colors (the rest mixed by the same recipe), and each was contrast-checked (text on background at least 14:1, accent on background at least 6:1). The banner and launcher icon stay Midnight Pine. The default palette is **Midnight Pine & Ember**: deep pine greens, warm linen text and one ember accent, calm next to fire and nature footage. The code is in `app/src/main/java/com/lankyjames/underscore/ui/AmbienceTheme.kt`.
 
 **Status:** applied to all existing screens on 2026-11-27 (see "Applying it" below). The launcher icon and banner move to the palette in the branding step.
 

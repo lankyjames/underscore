@@ -60,8 +60,8 @@ import com.lankyjames.underscore.playback.VolumeCurve
 import kotlinx.coroutines.delay
 
 /** Over video: Linen text, Ember for status/boost, black scrims (DESIGN.md rule 2). */
-private val OverlayText = AmbiencePalette.Linen
-private val Amber = AmbienceTokens.StatusText
+private val OverlayText: Color get() = AmbiencePalette.Linen
+private val Amber: Color get() = AmbienceTokens.StatusText
 
 /** Seconds of no key presses before the playback overlay hides itself. */
 private const val OVERLAY_TIMEOUT_MS = 6_000L
@@ -224,7 +224,7 @@ fun PlaybackOverlay(
 /** Resting glyph strength for the small utility buttons, quieter than the video controls. */
 private const val UtilityAlpha = 0.6f
 
-private val Ink = AmbiencePalette.Pine
+private val Ink: Color get() = AmbiencePalette.Pine
 
 /**
  * Borderless symbol button: a white glyph at rest; focused, a soft white disc with a dark

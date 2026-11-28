@@ -32,6 +32,10 @@ import kotlinx.coroutines.delay
 import com.lankyjames.underscore.ui.IdleCaption
 import com.lankyjames.underscore.ui.SleepTimerDialog
 import com.lankyjames.underscore.ui.StartupScreen
+import com.lankyjames.underscore.ui.ThemePickerDialog
+import com.lankyjames.underscore.ui.Themes
+import androidx.core.graphics.drawable.toDrawable
+import androidx.compose.ui.graphics.toArgb
 import com.lankyjames.underscore.ui.rememberStartupStatus
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +91,7 @@ class MainActivity : ComponentActivity() {
     private val uiPrefs by lazy { (application as AmbienceApp).uiPrefs }
     private val sleepTimer by lazy { (application as AmbienceApp).sleepTimer }
     private var sleepDialog by mutableStateOf(false)
+    private var themeDialog by mutableStateOf(false)
 
     /** Idle mode: last button press (uptime ms), and whether the dashboard has gone idle. */
     private var lastInputAt by mutableLongStateOf(SystemClock.uptimeMillis())
@@ -119,6 +124,10 @@ class MainActivity : ComponentActivity() {
                 // defeat the new screen's own initial focus (e.g. the grid's last-played card).
                 val focusManager = LocalFocusManager.current
                 LaunchedEffect(state::class, watching) { focusManager.clearFocus(force = true) }
+
+                // The window behind everything follows the theme (seen for a frame on start/resume).
+                val themeBackground = Themes.active.palette.pine
+                LaunchedEffect(themeBackground) { window.setBackgroundDrawable(themeBackground.toArgb().toDrawable()) }
 
                 // Keep the screen on only while a scene is actually playing (not paused, not stuck
                 // on an error), so the Shield can sleep or start its screensaver otherwise.
@@ -207,6 +216,17 @@ class MainActivity : ComponentActivity() {
                     }
                     // Idle with nothing playing: dim the dashboard.
                     if (dimAlpha > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAlpha)))
+
+                    if (themeDialog) {
+                        CompositionLocalProvider(LocalUserActivity provides ::noteInput) {
+                            ThemePickerDialog(
+                                selectedId = uiPrefs.themeId,
+                                seasonalOn = uiPrefs.seasonalThemes,
+                                onPick = uiPrefs::setTheme,
+                                onDismiss = { themeDialog = false },
+                            )
+                        }
+                    }
 
                     if (sleepDialog) {
                         CompositionLocalProvider(LocalUserActivity provides ::noteInput) {
@@ -309,6 +329,10 @@ class MainActivity : ComponentActivity() {
                     onToggleCaption = playback::toggleSpotifyCaption,
                     idleMinutes = uiPrefs.idleMinutes,
                     onNextIdle = uiPrefs::nextIdleMinutes,
+                    themeName = Themes.active.name,
+                    seasonalThemes = uiPrefs.seasonalThemes,
+                    onOpenThemes = { themeDialog = true },
+                    onToggleSeasonal = uiPrefs::toggleSeasonalThemes,
                     onSignOut = viewModel::signOut,
                 )
             }
@@ -419,6 +443,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         noteInput() // coming back counts as activity
+        uiPrefs.applyTheme() // the date may have moved into (or out of) a holiday season
         idle = false
         SpotifyNowPlaying.start(this) // picks up access granted while the app was away
         viewModel.onAppVisible()
