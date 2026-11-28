@@ -31,10 +31,29 @@ The Plex Android TV app takes Android audio focus when it plays video and pauses
 
 ## UX
 
-- Home: library grid → select a video → full-screen playback immediately.
+- Home: the **Dashboard** (below) opens every time the app starts. Its Libraries entry opens the library grid; selecting a video starts full-screen playback immediately.
 - During playback, pressing OK/center shows an overlay: ambience volume slider, "next video", "back to library". Overlay hides after a few seconds of inactivity.
-- Back from playback returns to the grid.
+- Back from playback returns to where playback was started (dashboard or grid).
 - D-pad focus must be obvious and never get lost.
+- Visual style follows DESIGN.md and `AmbienceTheme.kt` (Midnight Pine & Ember). No hard-coded colors in screens.
+
+## Dashboard
+
+The screen the app opens to every time. Horizontal rows on the Pine background, TV-style, D-pad first. When an ambience video is playing, it keeps playing full-screen behind a dimmed dashboard, so the dashboard is a layer over the scene, not a separate place.
+
+- **Header:** clock and date; current weather from **Open-Meteo** (no API key; location chosen once in Settings via Open-Meteo's geocoding search, never from IP lookups); a **sleep timer** button.
+- **Now Playing hero card:** the Spotify track (album art, title, artist, play/pause/skip, from Spotify "Level 1" below) next to the current or last ambience video (thumbnail, title, Resume). Focused on launch, so one OK press resumes the scene.
+- **Scenes row:** saved presets of a video plus its ambience volume. Later, a Spotify playlist too (needs Level 2).
+- **Recent ambience row:** from local play history (on-device only, never uploaded).
+- **Spotify row:** placeholder for Level 2 (recently played, playlists). Hidden or a short "coming later" card until then.
+- **Stats strip:** ambience hours this week, most-used scene, a time-of-day suggestion (e.g. evening → fireplace, based on history), and whether the Plex server is reachable.
+- **Idle mode:** after a few minutes without input, the dashboard fades away to the playing video with a small now-playing caption (scene and Spotify track). Any key brings the dashboard back. If nothing is playing, the dashboard dims instead.
+- **Sleep timer:** 15/30/60/90 minutes or "end of track". When it ends, it fades our ambience volume to silence over about a minute, then pauses Spotify (through Level 1's media controller) and stops the video. Reachable from the header and the playback overlay.
+
+### Spotify integration levels
+
+- **Level 1 (on-device, no Spotify account linking):** a `NotificationListenerService` plus `MediaSessionManager.getActiveSessions()` reads the Spotify TV app's media session (track, artist, album art, playback state) and sends play/pause/skip through its `MediaController`. This only *reads and controls Spotify's* session; this app still never creates its own MediaSession and never takes audio focus (requirements 1 and 4). Needs notification-listener access granted once.
+- **Level 2 (Spotify Web API, later phase):** recently played, playlists, and starting a playlist on the Shield. See PROMPTS.md.
 
 ## Development environment
 
@@ -49,7 +68,7 @@ The Plex Android TV app takes Android audio focus when it plays video and pauses
 
 ## Out of scope for now
 
-- A button inside the app that starts a Spotify playlist. This is a possible later phase and needs a feasibility check first (see PROMPTS.md, Phase 5). For now I start music myself in the Spotify TV app or from my phone via Spotify Connect.
+- Starting Spotify playlists from inside the app (Spotify Level 2, Web API). This is a later phase that starts with a check of Spotify's current Development Mode rules (see PROMPTS.md). Until then I start music myself in the Spotify TV app or from my phone via Spotify Connect; Level 1 only shows and controls what's already playing.
 - Phone/tablet layouts, Play Store publishing, multiple users.
 
 ## Working agreements
