@@ -110,6 +110,8 @@ Running record of where the project stands. Update at the end of every phase.
 
 ## Log
 
+- **2026-11-28** — Oxford commas added throughout the docs and on-screen text (47 places). **Went public** as a fresh repo: the old repo was renamed `lankyjames/underscore-private` and stays private as an archive (GitHub still holds its pre-rewrite commits), and a new public `lankyjames/underscore` got the clean history only (verified: the old commits aren't reachable there, and its activity shows a single branch creation). Locally, `origin` is the public repo and `archive` the private one.
+
 - **2026-11-28** — Spring and summer themes built (your request, before going public). Verified on the Shield's dashboard and startup screen in demo mode; tuned the spring petals (too grey) and moved the blossoms off the clock to the bottom corners. README gained a Seasons row and both startup screens; the roadmap's planned item is done. 15 unit tests pass. Your theme is back on Winter Holidays.
 
 - **2026-11-28** — README fixes: the Halloween startup screenshot was a second copy of the Winter one (the theme switch hadn't saved before the restart); retaken. Theme gallery images now have fixed widths, so no column gets squeezed. The GitHub repo was renamed `lankyjames/AmbienceApp` → `lankyjames/underscore` (GitHub redirects the old address); the clone lines are updated.
