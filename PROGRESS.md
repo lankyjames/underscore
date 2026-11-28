@@ -14,7 +14,7 @@ Running record of where the project stands. Update at the end of every phase.
 | 3 | Playback with mixable audio (direct play / audio-only transcode) | Done |
 | 4 | Playback overlay, volume, polish, README | Done (server-offline screens built but not tested on the Shield) |
 | 5 | Theme (Midnight Pine & Ember) and app branding | Done |
-| 6 | Local play history | Not started |
+| 6 | Local play history | Done (verified via adb; no UI yet) |
 | 7 | Dashboard layout and navigation (header, Now Playing hero, Recent, Settings) | Not started |
 | 8 | Spotify Level 1: Now Playing card and bottom-left overlay | Spike done (read + control verified) |
 | 9 | Scenes | Not started |
@@ -24,6 +24,8 @@ Running record of where the project stands. Update at the end of every phase.
 | Later | Spotify Level 2 (Web API: recently played, playlists, start playback) | Not started; starts with a Development Mode rules check |
 
 ## Decisions so far
+
+- **Play history (Phase 6):** framework SQLite (`play_history.db`, one `play_session` table), not Room. Room needs KSP alongside our pinned Kotlin 2.4.21 and AGP 9's built-in Kotlin, and one table with four queries doesn't justify that. One row per playback session: server, library, ratingKey, title, thumb, start time, seconds actually playing, seconds Spotify was also playing, ambience volume. `PlayTracker` ticks once a second on the main thread and counts only while ExoPlayer `isPlaying` (not paused or buffering). It saves every 30 s (updates use `MAX()` so a late older save can't win), and deletes sessions that never played. Next video starts a new session; leaving the player ends it. Queries: recent distinct scenes, seconds this calendar week (locale's first day), most-used scene (30 days), usage by daypart (morning 5–12, afternoon 12–17, evening 17–22, night 22–5, by session start). Excluded from backup and device transfer. A startup log line summarizes it; debug builds also take `am broadcast … --es cmd history`. The test clip isn't recorded.
 
 - **Spotify Level 1 works (spike, 2026-11-27).** The Shield's TV Settings has no notification-access screen: `ACTION_NOTIFICATION_LISTENER_SETTINGS` and the detail intent resolve to nothing. `cmd notification allow_listener <component>` works and the grant persists. With it, `MediaSessionManager.getActiveSessions()` returns the Spotify TV app's session (`com.spotify.tv.android`): title, artist, album, 300×300 album art bitmap (plus an art URI), playback state, and actions including skip next/previous. Control verified: our `MediaController` paused Spotify (state 2) and resumed it (state 3), and our callback saw both. Skip not pressed during the test (it would change the user's song), but Spotify advertises it. Code: `spotify/SpotifyNowPlaying.kt` (state flow plus controls) and `NowPlayingListener` (the grant holder; ignores notifications). Debug builds have an adb broadcast hook for testing.
 
@@ -76,6 +78,8 @@ Running record of where the project stands. Update at the end of every phase.
 - **Dashboard:** specified in CLAUDE.md (Dashboard) and split into Phases 6–12 in PROMPTS.md. Open design question for Phase 7: the scene keeps playing behind the dashboard, so the player has to outlive PlayerActivity.
 
 ## Log
+
+- **2026-11-27** — Phase 6 done: local play history. Verified on the Shield via adb: force-stopping the app 75 s into a session kept 60 s (periodic save); a session with a 19 s pause recorded 38 s of 59 s wall time; Next video split sessions (fireplace 38 s, Crystal Forest 43 s, both almost entirely with Spotify playing); the summary showed 3 sessions, 2m 21s this week, most used Crackling Fireplace, daypart Night.
 
 - **2026-11-27** — Planned the dashboard: CLAUDE.md gained a Dashboard section and the Spotify integration levels. PROMPTS.md gained Phase 5 (theme and branding, done) and Phases 6–12 (play history, dashboard layout, Spotify Level 1 card and overlay, scenes, stats, idle mode, sleep timer), with Spotify Level 2 as a later phase.
 

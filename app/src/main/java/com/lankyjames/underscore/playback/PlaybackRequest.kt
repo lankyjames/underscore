@@ -1,5 +1,7 @@
 package com.lankyjames.underscore.playback
 
+import com.lankyjames.underscore.history.SceneRef
+
 /** One try at playing: where to fetch from, with which headers, and cleanup afterwards. */
 class PlaybackAttempt(
     val url: String,
@@ -19,6 +21,8 @@ class PlaybackRequest(
     val description: String,
     /** Plex ratingKey, or null for the built-in test clip. */
     val ratingKey: String? = null,
+    /** What play history records for this video; null = not recorded (test clip). */
+    val scene: SceneRef? = null,
     /** Prepares the video after this one in the library, or null when there's no "next". */
     val next: (suspend () -> PrepareResult)? = null,
     private val attempts: () -> PlaybackAttempt,

@@ -52,6 +52,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import com.lankyjames.underscore.playback.AudioLevelMeter
 import com.lankyjames.underscore.playback.AmbienceLeveler
+import com.lankyjames.underscore.history.PlayTracker
+import com.lankyjames.underscore.spotify.SpotifyNowPlaying
 import com.lankyjames.underscore.playback.PlaybackAttempt
 import com.lankyjames.underscore.playback.PlaybackHolder
 import com.lankyjames.underscore.playback.PlaybackRequest
@@ -83,6 +85,8 @@ class PlayerActivity : ComponentActivity() {
     private var volumePercent by mutableIntStateOf(VolumeCurve.DEFAULT_PERCENT)
     private var request by mutableStateOf<PlaybackRequest?>(null)
     private var leveler: AmbienceLeveler? = null
+    /** Play-history recorder for the current request (one session per video played). */
+    private var tracker: PlayTracker? = null
     private var attempt: PlaybackAttempt? = null
     private var consecutiveFailures = 0
     private var started = false
@@ -242,6 +246,8 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStop() {
         started = false
+        tracker?.stop()
+        tracker = null
         handler.removeCallbacksAndMessages(null)
         releasePlayer()
         super.onStop()
@@ -250,6 +256,18 @@ class PlayerActivity : ComponentActivity() {
     /** Starts [next] from scratch and shows its title card. */
     private fun play(next: PlaybackRequest) {
         releasePlayer()
+        tracker?.stop()
+        tracker = next.scene?.let { scene ->
+            val app = application as AmbienceApp
+            PlayTracker(
+                history = app.history,
+                scope = app.appScope,
+                scene = scene,
+                isPlaying = { player?.isPlaying == true },
+                spotifyPlaying = { SpotifyNowPlaying.state.value?.isPlaying == true },
+                volumePercent = { volumePercent },
+            ).also { it.start() }
+        }
         request = next
         videoPaused = false
         error = null

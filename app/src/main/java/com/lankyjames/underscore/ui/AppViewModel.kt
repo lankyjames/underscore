@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.lankyjames.underscore.AmbienceApp
 import com.lankyjames.underscore.BuildConfig
 import com.lankyjames.underscore.data.AppStore
+import com.lankyjames.underscore.history.SceneRef
 import com.lankyjames.underscore.plex.DeviceKey
 import com.lankyjames.underscore.plex.LibrarySection
 import com.lankyjames.underscore.plex.PlexApi
@@ -289,13 +290,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val media = full.media.firstOrNull()
         val videoLabel = listOfNotNull(media?.videoCodec?.uppercase(), media?.videoResolution?.let { if (it.endsWith("k")) it.uppercase() else "${it}p" }).joinToString(" ")
         val next: suspend () -> PrepareResult = { prepareAfter(server, section, items, full.ratingKey) }
+        val scene = SceneRef(server.connection.serverId, section.key, full.ratingKey, full.title, full.thumb ?: item.thumb)
 
         val request = when (plan) {
             is StreamPlan.Unplayable -> return PrepareResult.Failed("Can't play ${full.title}: ${plan.reason}.")
             is StreamPlan.DirectPlay -> {
                 val url = server.directPlayUrl(plan.part)
                 val headers = server.playbackHeaders()
-                PlaybackRequest(full.title, "Direct play · $videoLabel · ${audioLabel(media)}", full.ratingKey, next) {
+                PlaybackRequest(full.title, "Direct play · $videoLabel · ${audioLabel(media)}", full.ratingKey, scene, next) {
                     PlaybackAttempt(url, headers, isHls = false)
                 }
             }
@@ -315,7 +317,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     return PrepareResult.Failed("Plex can't convert ${full.title}: ${decision.generalDecisionText ?: "code ${decision.generalDecisionCode}"}")
                 }
                 var nextSession: String? = firstSession
-                PlaybackRequest(full.title, "Audio converted to stereo AAC by Plex · $videoLabel", full.ratingKey, next) {
+                PlaybackRequest(full.title, "Audio converted to stereo AAC by Plex · $videoLabel", full.ratingKey, scene, next) {
                     // First attempt reuses the decision's session; retries start fresh ones.
                     val session = nextSession ?: UUID.randomUUID().toString()
                     nextSession = null

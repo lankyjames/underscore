@@ -1,6 +1,12 @@
 package com.lankyjames.underscore
 
 import android.app.Application
+import android.util.Log
+import com.lankyjames.underscore.history.PlayHistory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -21,15 +27,30 @@ import java.util.concurrent.TimeUnit
 /** Shares one OkHttp client between Plex API calls and the thumbnail loader. */
 class AmbienceApp : Application(), SingletonImageLoader.Factory {
 
+    /** App-wide scope for work that must finish even when a screen closes (e.g. history saves). */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val history: PlayHistory by lazy { PlayHistory(this) }
+
     override fun onCreate() {
         super.onCreate()
         SpotifyNowPlaying.start(this)
+        logHistorySummary()
         if (BuildConfig.DEBUG) registerSpotifyDebugReceiver()
+    }
+
+    fun logHistorySummary() {
+        appScope.launch {
+            runCatching { history.summary() }
+                .onSuccess { Log.i("Underscore", it) }
+                .onFailure { Log.w("Underscore", "History summary failed: ${it.message}") }
+        }
     }
 
     /**
      * Debug builds only: drive Spotify's transport from adb, to test Level 1 without a UI:
      * `adb shell am broadcast -a com.lankyjames.underscore.debug.SPOTIFY --es cmd pause|play|next|start`
+     * (and `--es cmd history` logs the play-history summary).
      */
     private fun registerSpotifyDebugReceiver() {
         val receiver = object : BroadcastReceiver() {
@@ -39,6 +60,7 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
                     "pause" -> SpotifyNowPlaying.pause()
                     "play", "toggle" -> SpotifyNowPlaying.playPause()
                     "next" -> SpotifyNowPlaying.skipNext()
+                    "history" -> logHistorySummary()
                 }
             }
         }
