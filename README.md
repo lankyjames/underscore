@@ -163,8 +163,8 @@ Underscore isn't on the Play Store; you build it and sideload it.
 You need **JDK 25** (what it's developed and tested with), the **Android SDK** command-line tools (platform 37) and **adb**. The Gradle wrapper fetches everything else.
 
 ```bash
-git clone https://github.com/lankyjames/AmbienceApp.git
-cd AmbienceApp
+git clone https://github.com/lankyjames/underscore.git
+cd underscore
 ./gradlew assembleDebug        # → app/build/outputs/apk/debug/app-debug.apk
 ```
 

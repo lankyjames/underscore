@@ -32,8 +32,8 @@ The first run of `claude` opens a browser to log in (needs a paid Claude plan).
 
 ```bash
 cd ~/Documents
-git clone https://github.com/lankyjames/AmbienceApp.git
-cd AmbienceApp
+git clone https://github.com/lankyjames/underscore.git
+cd underscore
 claude
 ```
 
@@ -63,7 +63,7 @@ Paste the **Setup** prompt from PROMPTS.md. Claude Code installs Java, the Andro
 
 ```bash
 distrobox enter android
-cd ~/Documents/AmbienceApp
+cd ~/Documents/underscore   # wherever you cloned it
 claude
 ```
 

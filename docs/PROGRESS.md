@@ -62,7 +62,7 @@ Running record of where the project stands. Update at the end of every phase.
 
 - **Spotify Level 1 works (spike, 2026-11-27).** The Shield's TV Settings has no notification-access screen: `ACTION_NOTIFICATION_LISTENER_SETTINGS` and the detail intent resolve to nothing. `cmd notification allow_listener <component>` works and the grant persists. With it, `MediaSessionManager.getActiveSessions()` returns the Spotify TV app's session (`com.spotify.tv.android`): title, artist, album, 300×300 album art bitmap (plus an art URI), playback state, and actions including skip next/previous. Control verified: our `MediaController` paused Spotify (state 2) and resumed it (state 3), and our callback saw both. Skip not pressed during the test (it would change the user's song), but Spotify advertises it. Code: `spotify/SpotifyNowPlaying.kt` (state flow plus controls) and `NowPlayingListener` (the grant holder; ignores notifications). Debug builds have an adb broadcast hook for testing.
 
-- **Name: Underscore** (in film, the music under a scene; here the scene sits under your music). Application ID and package `com.lankyjames.underscore`. The repo is still `AmbienceApp`, and the docs' titles still say Ambience Player.
+- **Name: Underscore** (in film, the music under a scene; here the scene sits under your music). Application ID and package `com.lankyjames.underscore`. The repo was renamed from `AmbienceApp` to `underscore` on 2026-11-28, and the docs' titles followed.
 
 - **No Plex plugin.** Plex's plugin framework has been deprecated since 2018, and plugins ran server-side anyway, so they couldn't mix audio on the TV.
 - **Own player instead of the Plex app.** The Plex Android TV app takes audio focus and pauses when it loses it, so it can't play alongside Spotify. Our player uses ExoPlayer with `handleAudioFocus = false` and never reacts to focus changes.
@@ -108,6 +108,8 @@ Running record of where the project stands. Update at the end of every phase.
 
 
 ## Log
+
+- **2026-11-28** — README fixes: the Halloween startup screenshot was a second copy of the Winter one (the theme switch hadn't saved before the restart); retaken. Theme gallery images now have fixed widths, so no column gets squeezed. The GitHub repo was renamed `lankyjames/AmbienceApp` → `lankyjames/underscore` (GitHub redirects the old address); the clone lines are updated.
 
 - **2026-11-28** — Readying the repo for going public: new README with screenshots (from a debug-only demo mode that swaps in a placeholder server, account, weather town and Spotify track/covers), a Roadmap section, MIT licence, and the working docs moved into `docs/`. Screenshots are 1600 px JPEGs (themes at 960 px) in `docs/screenshots/`. Slips while capturing: Back from the controls help also closed the controls, so two test presses lowered the ambience volume to 70% (put back to 80%), and one extra Back exited the app (stopping the scene). Your theme (Winter Holidays) and settings were restored afterwards.
 
