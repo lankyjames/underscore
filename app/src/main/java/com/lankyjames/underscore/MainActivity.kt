@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -30,6 +31,7 @@ import kotlinx.coroutines.delay
 import com.lankyjames.underscore.ui.IdleCaption
 import com.lankyjames.underscore.ui.SleepTimerDialog
 import com.lankyjames.underscore.ui.StartupScreen
+import com.lankyjames.underscore.ui.rememberStartupStatus
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import com.lankyjames.underscore.ui.LocalUserActivity
@@ -107,6 +109,8 @@ class MainActivity : ComponentActivity() {
                 val nowPlaying by SpotifyNowPlaying.state.collectAsStateWithLifecycle()
                 val spotifyAccess by SpotifyNowPlaying.access.collectAsStateWithLifecycle()
                 val active = playback.isActive
+                // The startup screen, paced so it's up at least 5 s and every status can be read.
+                val startupStatus = rememberStartupStatus(state)
 
                 // Each screen starts with clean focus: otherwise the button that had focus on the
                 // previous screen lingers as stale focus, which swallows a Back press and can
@@ -163,15 +167,24 @@ class MainActivity : ComponentActivity() {
                             idleMinutes = uiPrefs.idleMinutes,
                         )
                     } else {
-                        val overVideo = active && state is UiState.Home
-                        Surface(
-                            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = dashboardAlpha },
-                            colors = SurfaceDefaults.colors(
-                                containerColor = if (overVideo) AmbiencePalette.Scrim.copy(alpha = 0.6f) else MaterialTheme.colorScheme.background,
-                            ),
-                        ) {
-                            CompositionLocalProvider(LocalUserActivity provides ::noteInput) {
-                                Screen(state, recent, scenes, weather, nowPlaying, spotifyAccess, stats, serverStatus)
+                        // Startup: the paced startup screen, cross-fading into the first real screen.
+                        var lastStatus by remember { mutableStateOf("") }
+                        if (startupStatus != null) lastStatus = startupStatus
+                        Crossfade(targetState = startupStatus != null, animationSpec = tween(700), label = "startup") { starting ->
+                            if (starting) {
+                                StartupScreen(lastStatus)
+                            } else {
+                                val overVideo = active && state is UiState.Home
+                                Surface(
+                                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = dashboardAlpha },
+                                    colors = SurfaceDefaults.colors(
+                                        containerColor = if (overVideo) AmbiencePalette.Scrim.copy(alpha = 0.6f) else MaterialTheme.colorScheme.background,
+                                    ),
+                                ) {
+                                    CompositionLocalProvider(LocalUserActivity provides ::noteInput) {
+                                        Screen(state, recent, scenes, weather, nowPlaying, spotifyAccess, stats, serverStatus)
+                                    }
+                                }
                             }
                         }
                     }

@@ -21,6 +21,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import android.os.SystemClock
+import android.util.Log
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -188,4 +194,55 @@ private fun DrawScope.wave(cx: Float, cy: Float, width: Float, amp: Float, phase
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     drawPath(path, AmbiencePalette.Linen.copy(alpha = alpha), style = Stroke(width = stroke, cap = StrokeCap.Round))
+}
+
+/** The startup screen stays up at least this long, however fast the app is ready. */
+private const val MIN_STARTUP_MS = 5_000L
+
+/**
+ * Time to read a status line: about 0.17 s a word plus a beat, never under 1.1 s. A normal
+ * startup passes through five lines, so this lands around 6.5 s in all.
+ */
+private fun readingMs(text: String): Long =
+    maxOf(1_100L, 300L + 170L * text.split(' ').count { it.isNotBlank() })
+
+/**
+ * Paces the startup screen. Every status the app passes through is queued and shown in turn
+ * for at least its reading time, and the screen stays up at least [MIN_STARTUP_MS] in total,
+ * however fast the app is ready. Returns the status to show, or null once startup is over
+ * (the last status has been read, the minimum has passed, and the app has left Loading).
+ * Only the app's first loading; later Loading states show straight away.
+ */
+@Composable
+fun rememberStartupStatus(state: UiState): String? {
+    var done by rememberSaveable { mutableStateOf(false) }
+    val queue = remember { mutableStateListOf<String>() }
+    var index by remember { mutableIntStateOf(0) }
+    val current by rememberUpdatedState(state)
+    LaunchedEffect(state) {
+        val message = (state as? UiState.Loading)?.message
+        if (!done && message != null && queue.lastOrNull() != message) queue.add(message)
+    }
+    LaunchedEffect(Unit) {
+        if (done) return@LaunchedEffect
+        val start = SystemClock.uptimeMillis()
+        var shownAt = start
+        while (true) {
+            delay(100)
+            val now = SystemClock.uptimeMillis()
+            val message = queue.getOrNull(index)
+            if (message != null && now - shownAt < readingMs(message)) continue
+            if (index < queue.lastIndex) {
+                index++
+                shownAt = now
+                continue
+            }
+            if (current !is UiState.Loading && now - start >= MIN_STARTUP_MS) {
+                Log.i("Underscore", "Startup screen: ${queue.size} status line(s) over ${(now - start) / 100 / 10.0}s")
+                done = true
+                break
+            }
+        }
+    }
+    return if (done) null else queue.getOrNull(index) ?: (state as? UiState.Loading)?.message.orEmpty()
 }
