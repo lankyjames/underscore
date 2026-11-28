@@ -80,12 +80,18 @@ Playback works with Spotify mixing. Add the playback overlay from CLAUDE.md: OK/
 
 ---
 
-## Phase 5 (optional) — Start a Spotify playlist from the app
+## Later phase — Spotify "Level 2": recently played, playlists, start a playlist (Web API)
 
-Only if you still want this once everything else works. This step checks whether it's possible before anything gets built.
+This replaces the old Phase 5. Level 1 (reading and controlling what's already playing through Spotify's media session) is part of the dashboard phases. Level 2 needs the Spotify Web API and an app registered with Spotify, so it starts with a rules check.
+
+Spotify's **Development Mode rules as of February 2026** apply: the account must have **Premium**, an app gets **one Client ID**, and Development Mode allows **at most five users**. That's fine for one household, but the endpoints themselves may be restricted too.
 
 ```
-Before writing any code: research whether this app can start a specific Spotify playlist on the Shield without leaving the app. Evaluate (1) the Spotify Android App Remote SDK — does it work with the Spotify Android TV app (package com.spotify.tv.android) or only the phone app; (2) the Spotify Web API "start playback" endpoint targeting the Shield as a Connect device, including how a TV app can do OAuth (e.g. a QR code that opens the login on my phone), Premium requirements, and the current developer-app restrictions; (3) a simple deep link that opens the playlist in the Spotify TV app. Check current Spotify developer documentation and terms. Report back with what works, what doesn't, and a recommendation. Don't implement until I pick an option.
+Read CLAUDE.md (Dashboard → Spotify integration levels) and DESIGN.md. Before writing any code, check the current Spotify developer documentation and terms, and report back:
+1. Whether these Web API endpoints are still available to Development Mode apps under the February 2026 rules (Premium required, one Client ID, max five users): recently played (GET /me/player/recently-played), the user's playlists (GET /me/playlists), and start/resume playback on a device (PUT /me/player/play with device_id), plus listing devices (GET /me/player/devices) so the Shield can be targeted as a Spotify Connect device.
+2. The OAuth flow for a TV app without a browser: Authorization Code with PKCE, started from a QR code or short URL that I open on my phone, with a redirect the TV can receive or poll for. Which redirect options Spotify currently allows for Development Mode apps, the scopes needed, and how to store and refresh tokens securely (same rules as the Plex token: encrypted, never logged, never committed).
+3. Anything else that blocks this, e.g. quota limits or terms about TV or companion apps.
+Give me a recommendation and wait for my go-ahead before implementing. If I approve: fill the dashboard's Spotify row with recently played and playlists, let a Scene include a playlist, and start playback on the Shield, without ever taking audio focus in this app.
 ```
 
 ---
