@@ -114,10 +114,10 @@ Settings → Look → **Theme**. Everything recolours the moment you pick one.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/theme-midnight.jpg" alt="Midnight Pine and Ember"><br><sub>Midnight Pine &amp; Ember (default)</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-harbor.jpg" alt="Harbor Night"><br><sub>Harbor Night</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-plum.jpg" alt="Plum and Rose"><br><sub>Plum &amp; Rose</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-moss.jpg" alt="Charcoal and Moss"><br><sub>Charcoal &amp; Moss</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-midnight.jpg" alt="Midnight Pine and Ember" width="200"><br><sub>Midnight Pine &amp; Ember (default)</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-harbor.jpg" alt="Harbor Night" width="200"><br><sub>Harbor Night</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-plum.jpg" alt="Plum and Rose" width="200"><br><sub>Plum &amp; Rose</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-moss.jpg" alt="Charcoal and Moss" width="200"><br><sub>Charcoal &amp; Moss</sub></td>
   </tr>
 </table>
 
@@ -125,19 +125,28 @@ Settings → Look → **Theme**. Everything recolours the moment you pick one.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/theme-mlk.jpg" alt="Martin Luther King Jr. Day"><br><sub>Martin Luther King Jr. Day: a quiet dawn</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-july4.jpg" alt="Independence Day"><br><sub>Independence Day: slow fireworks</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-labor.jpg" alt="Labor Day"><br><sub>Labor Day: waves and gulls</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/theme-mlk.jpg" alt="Martin Luther King Jr. Day" width="270"><br><sub>Martin Luther King Jr. Day: a quiet dawn</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/theme-july4.jpg" alt="Independence Day" width="270"><br><sub>Independence Day: slow fireworks</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/theme-labor.jpg" alt="Labor Day" width="270"><br><sub>Labor Day: waves and gulls</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/theme-indigenous.jpg" alt="Indigenous Peoples' Day"><br><sub>Indigenous Peoples' Day: mountain ridges</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-halloween.jpg" alt="Halloween"><br><sub>Halloween: pumpkins and bats</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-thanksgiving.jpg" alt="Thanksgiving"><br><sub>Thanksgiving: falling leaves</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-indigenous.jpg" alt="Indigenous Peoples' Day" width="270"><br><sub>Indigenous Peoples' Day: mountain ridges</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-halloween.jpg" alt="Halloween" width="270"><br><sub>Halloween: pumpkins and bats</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-thanksgiving.jpg" alt="Thanksgiving" width="270"><br><sub>Thanksgiving: falling leaves</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/theme-winter.jpg" alt="Winter Holidays"><br><sub>Winter Holidays: trees and snow</sub></td>
-    <td align="center"><img src="docs/screenshots/startup-winter.jpg" alt="Winter startup screen"><br><sub>…with snow on the startup screen</sub></td>
-    <td align="center"><img src="docs/screenshots/startup-halloween.jpg" alt="Halloween startup screen"><br><sub>Halloween startup screen</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-winter.jpg" alt="Winter Holidays" width="270"><br><sub>Winter Holidays: trees and snow</sub></td>
+    <td></td>
+    <td></td>
+  </tr>
+</table>
+
+The holiday shapes show on the startup screen too (Winter swaps the rising embers for snow):
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/startup-winter.jpg" alt="Winter Holidays startup screen" width="410"><br><sub>Winter Holidays</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/startup-halloween.jpg" alt="Halloween startup screen" width="410"><br><sub>Halloween</sub></td>
   </tr>
 </table>
 
