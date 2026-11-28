@@ -27,7 +27,7 @@ Running record of where the project stands. Update at the end of every phase.
 | Fix | Black video with sound; scene resume didn't start Spotify | Done |
 | Backlog | Calmer playback controls (bigger video controls, set apart from small buttons) | Done |
 | Later | Spotify Level 2 (Web API) | Shelved after the rules check (see Decisions) |
-| Backlog | Theme picker (palettes, holiday themes) | Built, verified via adb; awaiting your check |
+| Backlog | Theme picker (palettes, holiday themes) | Done |
 
 ## Decisions so far
 
@@ -104,6 +104,8 @@ Running record of where the project stands. Update at the end of every phase.
 
 
 ## Log
+
+- **2026-11-28** — Theme picker confirmed. Every planned phase and backlog item is done; Spotify Level 2 stays shelved.
 
 - **2026-11-28** — Calmer controls confirmed. Built the theme picker from the backlog. Verified on the Shield: the picker's swatches, Harbor Night applying live (dialog included), Winter Holidays on the dashboard and its snowy startup screen (the choice survived a force-stop), then back to Midnight Pine & Ember, which is what's set now. Holiday auto-switch is off. 9 unit tests pass.
 
