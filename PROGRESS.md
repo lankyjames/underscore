@@ -19,6 +19,8 @@ Running record of where the project stands. Update at the end of every phase.
 
 ## Decisions so far
 
+- **Spotify Level 1 works (spike, 2026-11-27).** The Shield's TV Settings has no notification-access screen: `ACTION_NOTIFICATION_LISTENER_SETTINGS` and the detail intent resolve to nothing. `cmd notification allow_listener <component>` works and the grant persists. With it, `MediaSessionManager.getActiveSessions()` returns the Spotify TV app's session (`com.spotify.tv.android`): title, artist, album, 300×300 album art bitmap (plus an art URI), playback state, and actions including skip next/previous. Control verified: our `MediaController` paused Spotify (state 2) and resumed it (state 3), and our callback saw both. Skip not pressed during the test (it would change the user's song), but Spotify advertises it. Code: `spotify/SpotifyNowPlaying.kt` (state flow plus controls) and `NowPlayingListener` (the grant holder; ignores notifications). Debug builds have an adb broadcast hook for testing.
+
 - **Name: Underscore** (in film, the music under a scene; here the scene sits under your music). Application ID and package `com.lankyjames.underscore`. The repo is still `AmbienceApp`, and the docs' titles still say Ambience Player.
 
 - **No Plex plugin.** Plex's plugin framework has been deprecated since 2018, and plugins ran server-side anyway, so they couldn't mix audio on the TV.
@@ -68,6 +70,8 @@ Running record of where the project stands. Update at the end of every phase.
 - **Home screen / dashboard (requested).** A start screen for the app instead of opening straight into the grid. Not designed yet; it could hold the last-played video, favourite ambience videos, libraries and settings (e.g. the Spotify overlay toggle).
 
 ## Log
+
+- **2026-11-27** — Spotify Level 1 spike: notification access isn't in the Shield's Settings, so it's granted via adb; reading (track, art, state) and control (pause and resume) confirmed on the Shield.
 
 - **2026-11-27** — Applied the Midnight Pine & Ember theme (`AmbienceTheme`) to every screen, following DESIGN.md's "Applying it" table: Pine background (set explicitly, because tv-material's `Surface` defaults to the Surface color), Linen focus ring and glow on cards, deep ember "Last played" tag, ember link and code on sign-in, coral errors, Linen focus disc with a Pine glyph and ember status text in the playback overlay, black scrims over video. Checked on the Shield: grid, top bar focus, playback overlay.
 

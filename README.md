@@ -47,6 +47,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 `-r` keeps the app's data, so you stay signed in. Uninstalling the app signs you out.
 
+**Spotify now-playing access** (one time, after the first install). The Shield's Settings has no "Notification access" screen, so grant it over adb. This lets Underscore read and control what Spotify is playing (track, artist, album art, play/pause/skip). It survives reinstalls with `-r`, but uninstalling removes it.
+
+```bash
+adb shell cmd notification allow_listener com.lankyjames.underscore/com.lankyjames.underscore.spotify.NowPlayingListener
+```
+
+To revoke it, use `disallow_listener` with the same component.
+
 **Logs**, when something goes wrong:
 
 ```bash

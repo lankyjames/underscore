@@ -1,6 +1,12 @@
 package com.lankyjames.underscore
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
+import com.lankyjames.underscore.spotify.SpotifyNowPlaying
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -14,6 +20,30 @@ import java.util.concurrent.TimeUnit
 
 /** Shares one OkHttp client between Plex API calls and the thumbnail loader. */
 class AmbienceApp : Application(), SingletonImageLoader.Factory {
+
+    override fun onCreate() {
+        super.onCreate()
+        SpotifyNowPlaying.start(this)
+        if (BuildConfig.DEBUG) registerSpotifyDebugReceiver()
+    }
+
+    /**
+     * Debug builds only: drive Spotify's transport from adb, to test Level 1 without a UI:
+     * `adb shell am broadcast -a com.lankyjames.underscore.debug.SPOTIFY --es cmd pause|play|next|start`
+     */
+    private fun registerSpotifyDebugReceiver() {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                when (intent.getStringExtra("cmd")) {
+                    "start" -> SpotifyNowPlaying.start(context)
+                    "pause" -> SpotifyNowPlaying.pause()
+                    "play", "toggle" -> SpotifyNowPlaying.playPause()
+                    "next" -> SpotifyNowPlaying.skipNext()
+                }
+            }
+        }
+        ContextCompat.registerReceiver(this, receiver, IntentFilter("com.lankyjames.underscore.debug.SPOTIFY"), ContextCompat.RECEIVER_EXPORTED)
+    }
 
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
