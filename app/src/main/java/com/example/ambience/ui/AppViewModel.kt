@@ -17,13 +17,26 @@ import com.example.ambience.plex.PlexClientInfo
 import com.example.ambience.plex.PlexHttpException
 import com.example.ambience.plex.PlexMetadata
 import com.example.ambience.plex.PlexResource
+import com.example.ambience.plex.PlexMedia
 import com.example.ambience.plex.PmsApi
+import com.example.ambience.plex.DecisionResponse
+import com.example.ambience.playback.DeviceCodecs
+import com.example.ambience.playback.PlaybackAttempt
+import com.example.ambience.playback.PlaybackHolder
+import com.example.ambience.playback.PlaybackRequest
+import com.example.ambience.playback.StreamPlan
+import com.example.ambience.playback.StreamPlanner
 import com.example.ambience.plex.ServerConnection
 import com.example.ambience.plex.ServerConnector
 import com.example.ambience.plex.deviceClaims
 import com.example.ambience.plex.jwtExpiry
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +47,11 @@ import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.IOException
 import java.time.Instant
+import java.util.UUID
+
+sealed interface UiEvent {
+    data object OpenPlayer : UiEvent
+}
 
 sealed interface UiState {
     data class Loading(val message: String) : UiState
@@ -123,6 +141,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var libraries: List<LibrarySection> = emptyList()
     /** The grid as it was when a picker opened, so Back can return to it. */
     private var lastLibrary: UiState.Library? = null
+    private var playJob: Job? = null
+
+    private val _events = Channel<UiEvent>(Channel.BUFFERED)
+
+    /** One-shot actions for the activity, such as opening the player. */
+    val events: Flow<UiEvent> = _events.receiveAsFlow()
 
     init {
         // Setup runs outside flowJob so a user action can never cancel it half-way.
@@ -195,28 +219,80 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Phase 2 stand-in for playback: fetch the item's full metadata and log its key plus
-     * media/part/stream details (codecs, audio channels), then show a one-line summary.
+     * Plays [item]: loads its full metadata, decides direct play vs audio-only transcode
+     * ([StreamPlanner]), checks the server's transcode decision when needed, then opens the player.
      */
-    fun inspect(item: PlexMetadata) {
+    fun play(item: PlexMetadata) {
         val server = pms ?: return
-        viewModelScope.launch {
+        if (playJob?.isActive == true) return
+        playJob = viewModelScope.launch {
+            showBanner("Opening ${item.title}…")
             val full = try {
                 server.metadata(item.ratingKey)
             } catch (e: IOException) {
-                Log.w(TAG, "Fetching metadata for ${item.ratingKey} failed: ${e.message}; logging list data")
+                Log.w(TAG, "Fetching metadata for ${item.ratingKey} failed: ${e.message}")
                 null
-            } ?: item
+            }
+            if (full == null) {
+                showBanner("Couldn't load ${item.title} from ${server.connection.serverName}.")
+                return@launch
+            }
             logItem(full)
+            val plan = withContext(Dispatchers.Default) { StreamPlanner.plan(full) }
+            Log.i(TAG, "Plan for '${full.title}': ${plan::class.simpleName} — ${plan.reason}")
             val media = full.media.firstOrNull()
-            val summary = listOfNotNull(
-                media?.videoCodec?.let { codec -> listOfNotNull(codec, media.videoResolution?.let { "${it}p".replace("kp", "K") }).joinToString(" ") },
-                media?.audioCodec?.let { codec -> listOfNotNull(codec, media.audioChannels?.let { "${it}ch" }).joinToString(" ") },
-            ).joinToString("  ·  ").ifBlank { "no media info" }
-            _state.update {
-                if (it is UiState.Library) it.copy(banner = "${full.title}:  $summary  (details in log)", bannerId = it.bannerId + 1) else it
+            val videoLabel = listOfNotNull(media?.videoCodec?.uppercase(), media?.videoResolution?.let { if (it.endsWith("k")) it.uppercase() else "${it}p" }).joinToString(" ")
+            when (plan) {
+                is StreamPlan.Unplayable -> showBanner("Can't play ${full.title}: ${plan.reason}.")
+                is StreamPlan.DirectPlay -> {
+                    val url = server.directPlayUrl(plan.part)
+                    val headers = server.playbackHeaders()
+                    openPlayer(
+                        PlaybackRequest(full.title, "Direct play · $videoLabel · ${audioLabel(media)}") {
+                            PlaybackAttempt(url, headers, isHls = false)
+                        },
+                    )
+                }
+                is StreamPlan.TranscodeAudio -> {
+                    val firstSession = UUID.randomUUID().toString()
+                    val decision = try {
+                        server.transcodeDecision(full.ratingKey, firstSession)
+                    } catch (e: IOException) {
+                        Log.w(TAG, "Transcode decision failed: ${e.message}")
+                        showBanner("${server.connection.serverName} couldn't prepare ${full.title} (${e.message}).")
+                        return@launch
+                    }
+                    logDecision(decision)
+                    if ((decision.generalDecisionCode ?: 0) >= 2000) {
+                        showBanner("Plex can't convert ${full.title}: ${decision.generalDecisionText ?: "code ${decision.generalDecisionCode}"}")
+                        return@launch
+                    }
+                    var nextSession: String? = firstSession
+                    openPlayer(
+                        PlaybackRequest(full.title, "Audio converted to stereo AAC by Plex · $videoLabel") {
+                            // First attempt reuses the decision's session; retries start fresh ones.
+                            val session = nextSession ?: UUID.randomUUID().toString()
+                            nextSession = null
+                            PlaybackAttempt(
+                                url = server.transcodeStartUrl(full.ratingKey, session),
+                                headers = server.playbackHeaders(session),
+                                isHls = true,
+                                onRelease = { server.stopTranscode(session) },
+                            )
+                        },
+                    )
+                }
             }
         }
+    }
+
+    /** The Phase 0 sample, kept for quick audio-mixing checks. */
+    fun playTestVideo() {
+        openPlayer(
+            PlaybackRequest("Test video", "Sample clip · AAC stereo") {
+                PlaybackAttempt(TEST_VIDEO_URL, emptyMap(), isHls = false)
+            },
+        )
     }
 
     fun signOut() = runFlow {
@@ -500,8 +576,66 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (done) break
         }
         Log.i(TAG, "Library '${section.title}': ${items.size} item(s)" + (total?.let { " of $it" } ?: ""))
+        logAudioCensus(section, items)
         _state.update {
             if (it is UiState.Library && it.section.key == section.key) it.copy(loading = false, error = error) else it
+        }
+    }
+
+    private fun openPlayer(request: PlaybackRequest) {
+        PlaybackHolder.request = request
+        _state.update { if (it is UiState.Library) it.copy(banner = null) else it }
+        _events.trySend(UiEvent.OpenPlayer)
+    }
+
+    private fun showBanner(text: String) {
+        _state.update { if (it is UiState.Library) it.copy(banner = text, bannerId = it.bannerId + 1) else it }
+    }
+
+    private fun audioLabel(media: PlexMedia?): String {
+        val codec = media?.audioCodec?.uppercase() ?: return "no audio"
+        return when (media.audioChannels) {
+            1 -> "$codec mono"
+            2 -> "$codec stereo"
+            null -> codec
+            else -> "$codec ${media.audioChannels}ch"
+        }
+    }
+
+    private fun logDecision(d: DecisionResponse.Container) {
+        Log.i(TAG, "Transcode decision: general=${d.generalDecisionCode} '${d.generalDecisionText}', directPlay=${d.directPlayDecisionCode} '${d.directPlayDecisionText}', transcode=${d.transcodeDecisionCode} '${d.transcodeDecisionText}'")
+        d.metadata.firstOrNull()?.media?.firstOrNull()?.let { m ->
+            Log.i(TAG, "  Output: container=${m.container} video=${m.videoCodec} ${m.videoResolution} audio=${m.audioCodec} ${m.audioChannels}ch")
+            m.parts.firstOrNull()?.let { part ->
+                Log.i(TAG, "  Part decision=${part.decision}")
+                part.streams.filter { it.streamType == 1 || it.streamType == 2 }.forEach { s ->
+                    Log.i(TAG, "    ${if (s.streamType == 1) "Video" else "Audio"} ${s.codec} ${s.channels?.let { "${it}ch " } ?: ""}-> ${s.decision}")
+                }
+            }
+        }
+    }
+
+    /** Which audio codecs a library uses, and which need the transcoder on this device. */
+    private suspend fun logAudioCensus(section: LibrarySection, items: List<PlexMetadata>) = withContext(Dispatchers.Default) {
+        val counts = items.mapNotNull { it.media.firstOrNull() }
+            .groupingBy { "${it.audioCodec ?: "none"} ${it.audioChannels ?: "?"}ch" }
+            .eachCount().entries.sortedByDescending { it.value }
+        Log.i(TAG, "Audio in '${section.title}': " + counts.joinToString { "${it.key} ×${it.value}" })
+        val needTranscode = items.filter { item ->
+            val codec = item.media.firstOrNull()?.audioCodec
+            codec != null && !DeviceCodecs.canDecodeAudio(codec)
+        }
+        if (needTranscode.isNotEmpty()) {
+            // Examples whose video plays here, i.e. the "copy video, convert only audio" case.
+            val audioOnly = needTranscode.filter { item ->
+                item.media.first().let { DeviceCodecs.canDecodeVideo(it.videoCodec, it.width, it.height) }
+            }
+            Log.i(TAG, "  ${needTranscode.size} need audio transcoding here (${audioOnly.size} with video that plays as-is), e.g. " +
+                audioOnly.take(5).joinToString { item ->
+                    val m = item.media.first()
+                    val where = listOfNotNull(item.grandparentTitle, if (item.parentIndex != null && item.index != null) "S${item.parentIndex}E${item.index}" else null).joinToString(" ")
+                    "'${item.title}'${if (where.isNotEmpty()) " [$where]" else ""} (${m.videoCodec} ${m.videoResolution}, ${m.audioCodec} ${m.audioChannels}ch)"
+                })
         }
     }
 
@@ -579,6 +713,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val TAG = "Ambience"
         const val PAGE_SIZE = 100
+        const val TEST_VIDEO_URL = "https://storage.googleapis.com/exoplayer-test-media-0/BigBuckBunny_320x180.mp4"
         /**
          * Plex's docs suggest 1 s, but that tripped plex.tv's rate limit (429, 500 requests per
          * undocumented window) within minutes, so the app missed the link. See [pollInterval].

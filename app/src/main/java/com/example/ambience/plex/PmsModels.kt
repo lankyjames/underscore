@@ -92,6 +92,8 @@ data class PlexPart(
     val file: String? = null,
     val size: Long? = null,
     val container: String? = null,
+    /** Only in transcode decisions: "directplay", "transcode"… */
+    val decision: String? = null,
     @SerialName("Stream") val streams: List<PlexStream> = emptyList(),
 )
 
@@ -111,4 +113,34 @@ data class PlexStream(
     val displayTitle: String? = null,
     val default: Boolean? = null,
     val selected: Boolean? = null,
+    /** Only in transcode decisions: "copy" or "transcode". */
+    val decision: String? = null,
 )
+
+/** `GET /video/:/transcode/universal/decision`. Codes ≥ 2000 mean the server can't play it. */
+@Serializable
+internal data class DecisionResponse(@SerialName("MediaContainer") val container: Container = Container()) {
+    @Serializable
+    data class Container(
+        val generalDecisionCode: Int? = null,
+        val generalDecisionText: String? = null,
+        val directPlayDecisionCode: Int? = null,
+        val directPlayDecisionText: String? = null,
+        val transcodeDecisionCode: Int? = null,
+        val transcodeDecisionText: String? = null,
+        @SerialName("Metadata") val metadata: List<PlexMetadata> = emptyList(),
+    )
+}
+
+/** `GET /transcode/sessions`, used only to check a session really stopped. */
+@Serializable
+internal data class TranscodeSessionsResponse(@SerialName("MediaContainer") val container: Container = Container()) {
+    @Serializable
+    data class Container(
+        val size: Int? = null,
+        @SerialName("TranscodeSession") val sessions: List<Session> = emptyList(),
+    )
+
+    @Serializable
+    data class Session(val key: String? = null)
+}

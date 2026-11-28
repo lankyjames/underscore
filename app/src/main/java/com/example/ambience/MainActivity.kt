@@ -19,7 +19,12 @@ import com.example.ambience.ui.LoadingScreen
 import com.example.ambience.ui.ProblemScreen
 import com.example.ambience.ui.ServerPickerScreen
 import com.example.ambience.ui.SignInScreen
+import com.example.ambience.ui.UiEvent
 import com.example.ambience.ui.UiState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 
 /** Launcher entry: Plex sign-in → server → library → grid (the home screen). */
 class MainActivity : ComponentActivity() {
@@ -28,6 +33,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        collectEvents()
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -51,12 +57,24 @@ class MainActivity : ComponentActivity() {
                         )
                         is UiState.Library -> LibraryScreen(
                             state = s,
-                            onSelect = viewModel::inspect,
+                            onSelect = viewModel::play,
                             onChangeLibrary = viewModel::changeLibrary,
                             onChangeServer = viewModel::changeServer,
-                            onPlayTest = { startActivity(Intent(this@MainActivity, PlayerActivity::class.java)) },
+                            onPlayTest = viewModel::playTestVideo,
                             onSignOut = viewModel::signOut,
                         )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun collectEvents() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.events.collect { event ->
+                    when (event) {
+                        UiEvent.OpenPlayer -> startActivity(Intent(this@MainActivity, PlayerActivity::class.java))
                     }
                 }
             }
