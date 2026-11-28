@@ -13,9 +13,15 @@ Running record of where the project stands. Update at the end of every phase.
 | 2 | Library selection and thumbnail grid | Done |
 | 3 | Playback with mixable audio (direct play / audio-only transcode) | Done |
 | 4 | Playback overlay, volume, polish, README | Done (server-offline screens built but not tested on the Shield) |
-| 5 | (Optional) Start a Spotify playlist from the app — feasibility first | Not started |
-| Backlog | Spotify "now playing" overlay in the bottom-left, switchable on/off (album art, song title, artist) | Requested, not started |
-| Backlog | Home screen / dashboard where the app starts (instead of opening straight into the library grid) | Requested, not started |
+| 5 | Theme (Midnight Pine & Ember) and app branding | Done |
+| 6 | Local play history | Not started |
+| 7 | Dashboard layout and navigation (header, Now Playing hero, Recent, Settings) | Not started |
+| 8 | Spotify Level 1: Now Playing card and bottom-left overlay | Spike done (read + control verified) |
+| 9 | Scenes | Not started |
+| 10 | Stats strip | Not started |
+| 11 | Idle mode | Not started |
+| 12 | Sleep timer | Not started |
+| Later | Spotify Level 2 (Web API: recently played, playlists, start playback) | Not started; starts with a Development Mode rules check |
 
 ## Decisions so far
 
@@ -62,14 +68,16 @@ Running record of where the project stands. Update at the end of every phase.
 
 ## Open questions
 
-- **Spotify "now playing" overlay (requested).** An option to show Spotify's album art, song title and artist in the bottom-left during playback, switched on or off by you. Spotify's TV app does publish an active MediaSession with this metadata (checked with `dumpsys media_session`). Likely approach: read Spotify's own MediaSession with `MediaSessionManager.getActiveSessions()`, which needs a `NotificationListenerService` granted notification access. The Shield has no settings screen for that, so it would be granted once over adb (`cmd notification allow_listener`). Reading another app's session doesn't create one of ours, so requirement 4 still holds. Fallback: Spotify Web API "currently playing" (needs OAuth). Check feasibility before building.
+- **Spotify "now playing" overlay:** planned in Phase 8 (bottom-left caption during playback, switchable in Settings). The Level 1 spike proved the data and controls are available.
 
 - **Nice to have, not planned:** browse TV Shows like Plex does (show → season → episode) instead of a flat episode list. Low priority: the ambience videos are in Other Videos, which has no shows or seasons.
 - "Sign out" hasn't been exercised on the Shield yet (it forces a re-link). Try it once; it should show a fresh code.
 
-- **Home screen / dashboard (requested).** A start screen for the app instead of opening straight into the grid. Not designed yet; it could hold the last-played video, favourite ambience videos, libraries and settings (e.g. the Spotify overlay toggle).
+- **Dashboard:** specified in CLAUDE.md (Dashboard) and split into Phases 6–12 in PROMPTS.md. Open design question for Phase 7: the scene keeps playing behind the dashboard, so the player has to outlive PlayerActivity.
 
 ## Log
+
+- **2026-11-27** — Planned the dashboard: CLAUDE.md gained a Dashboard section and the Spotify integration levels. PROMPTS.md gained Phase 5 (theme and branding, done) and Phases 6–12 (play history, dashboard layout, Spotify Level 1 card and overlay, scenes, stats, idle mode, sleep timer), with Spotify Level 2 as a later phase.
 
 - **2026-11-27** — Branding redone in the palette: vector TV banner (160×90 dp = 320×180 px at xhdpi; ember sun over a Linen wave plus the Source Serif 4 wordmark as outlines) and an adaptive icon (Pine background, motif foreground, monochrome layer). Android TV docs checked: text is required in the banner, 320×180 px at xhdpi, and TV doesn't use themed icons. The first version read as a person (dot centered over a single wave), so the sun moved off-center over a two-crest wave; then everything was enlarged for couch distance. Verified in the Shield's Favorite Apps row after refreshing the launcher's banner cache.
 
