@@ -1,5 +1,7 @@
 # Setup (Bazzite + NVIDIA Shield)
 
+> The development environment this project was built in: a Bazzite (Fedora Atomic) host with the tools in a distrobox. Any machine with JDK 25, the Android SDK command-line tools and `adb` will do; see the [README](../README.md#build-and-install) for the short version.
+
 The host runs **Bazzite**, an immutable Fedora Atomic system. `dnf install` on the host is blocked, and layering packages with `rpm-ostree` is discouraged. All development tools therefore live in a **Fedora 44 distrobox called `android`**. The box shares the home folder and network with the host, so the project folder, the Android SDK and the Wi-Fi connection to the Shield all work normally. Only system packages (Java) stay inside the box.
 
 ## 1. Create and enter the dev box (on the Bazzite host)

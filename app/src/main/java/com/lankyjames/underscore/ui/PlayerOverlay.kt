@@ -59,7 +59,7 @@ import androidx.media3.common.Player
 import com.lankyjames.underscore.playback.VolumeCurve
 import kotlinx.coroutines.delay
 
-/** Over video: Linen text, Ember for status/boost, black scrims (DESIGN.md rule 2). */
+/** Over video: Linen text, Ember for status/boost, black scrims (docs/DESIGN.md rule 2). */
 private val OverlayText: Color get() = AmbiencePalette.Linen
 private val Amber: Color get() = AmbienceTokens.StatusText
 

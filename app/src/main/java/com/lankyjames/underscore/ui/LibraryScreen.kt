@@ -125,7 +125,7 @@ fun LibraryScreen(
                 val small = ButtonDefaults.ContentPadding
                 OutlinedButton(onClick = onChangeLibrary, modifier = Modifier.focusRequester(libraryButton), contentPadding = small) { Text("Libraries") }
                 // The Phase 0 sample clip, for quick audio-mixing checks during development.
-                if (BuildConfig.DEBUG) OutlinedButton(onClick = onPlayTest, contentPadding = small) { Text("Test video") }
+                if (BuildConfig.DEBUG && !Demo.on) OutlinedButton(onClick = onPlayTest, contentPadding = small) { Text("Test video") }
             }
         }
 

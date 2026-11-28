@@ -57,7 +57,7 @@ fun SleepTimerDialog(timer: SleepTimer, spotifyTrack: Boolean, onDismiss: () -> 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (spotifyTrack) OutlinedButton(onClick = { pick(timer::startEndOfTrack) }) { Text("End of this track") }
             if (timer.isActive) Button(onClick = { pick(timer::cancel) }) { Text("Cancel timer") }
-            if (BuildConfig.DEBUG) OutlinedButton(onClick = { pick(timer::startTest) }) { Text("Test: 30 s") }
+            if (BuildConfig.DEBUG && !Demo.on) OutlinedButton(onClick = { pick(timer::startTest) }) { Text("Test: 30 s") }
             OutlinedButton(onClick = onDismiss) { Text("Close") }
         }
     }

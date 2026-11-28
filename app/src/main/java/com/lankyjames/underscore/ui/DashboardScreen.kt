@@ -533,7 +533,9 @@ private fun SpotifyCard(context: SpotifyContext, playing: Boolean, onClick: () -
             modifier = Modifier.fillMaxWidth().aspectRatio(1f),
         ) {
             Box(Modifier.fillMaxSize().background(AmbienceTokens.Placeholder), contentAlignment = Alignment.Center) {
-                if (context.image != null) {
+                if (context.image?.startsWith("demo:") == true) {
+                    DemoCover(context.image)
+                } else if (context.image != null) {
                     AsyncImage(model = context.image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 } else {
                     Icon(PlayerIcons.MusicNote, contentDescription = null, tint = AmbienceTokens.TextSecondary, modifier = Modifier.size(40.dp))

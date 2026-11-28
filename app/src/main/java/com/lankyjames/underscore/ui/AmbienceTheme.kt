@@ -72,7 +72,7 @@ data class AppTheme(
 )
 
 object Themes {
-    /** Midnight Pine & Ember, the original (exact values from DESIGN.md, mixed in OKLab). */
+    /** Midnight Pine & Ember, the original (exact values from docs/DESIGN.md, mixed in OKLab). */
     val Midnight = AppTheme(
         id = "midnight",
         name = "Midnight Pine & Ember",

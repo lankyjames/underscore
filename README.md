@@ -1,94 +1,275 @@
-# Underscore
+<p align="center">
+  <img src="tools/branding/banner_preview.svg" alt="Underscore" width="520">
+</p>
 
-*Ambience under your music.* An Android TV app for the NVIDIA Shield that loops ambience videos (rain, fireplace, nature scenes) from a Plex server **with their sound on**, while Spotify plays music over the top.
+<p align="center"><em>Ambience under your music.</em></p>
 
-The Plex app can't do this: it takes Android's audio focus and pauses whenever Spotify takes it back. This app plays video without ever requesting audio focus, so the two sounds mix.
+<p align="center">
+  An Android TV app that loops ambience videos (rain, fireplaces, forests, starry skies) from your
+  <a href="https://www.plex.tv">Plex</a> server <strong>with their sound on</strong>, while Spotify plays music over the top.
+</p>
 
-## Docs
+<p align="center">
+  <img src="docs/screenshots/dashboard-over-scene.jpg" alt="The Underscore dashboard over a playing fireplace scene" width="880">
+</p>
 
-- **[SETUP.md](SETUP.md)** — dev environment on Bazzite (distrobox, Java, Android SDK, Shield connection)
-- **[CLAUDE.md](CLAUDE.md)** — project brief and requirements (read automatically by Claude Code)
-- **[PROMPTS.md](PROMPTS.md)** — phase-by-phase prompts for building the app with Claude Code
-- **[PROGRESS.md](PROGRESS.md)** — current status, decisions and log
+---
 
-## Using it
+## Why
 
-1. Open **Underscore** from the Shield's home screen (Apps row or "See all apps").
-2. The first time, sign in: go to **plex.tv/link** on your phone and enter the code on screen (or scan the QR code). Then pick your server and library. The app remembers all three.
-3. From then on the app opens to the **dashboard**:
-   - **Header:** clock, date and weather.
-   - **Hero:** your current or last scene, with **Resume** focused, so one OK press brings it back. Beside it, what Spotify is playing (album art, track, artist) with previous / play-pause / next buttons.
-   - **Stats line** (under the hero): ambience time this week, most played (30 days), a time-of-day pick, and whether your Plex server is online.
-   - **Scenes:** your saved scenes (a video, its ambience volume, and the Spotify playlist that was playing when you saved it). OK plays the video at its volume, and resumes the playlist if Spotify has it loaded (Spotify doesn't let other apps switch playlists, so otherwise a banner names the playlist to start). Hold OK for Play / Rename / Delete, and to add, change or drop the playlist.
-   - **Recent ambience:** the scenes you've played lately.
-   - **Recently on Spotify:** playlists and albums you've played in Spotify on the Shield. OK resumes the one Spotify has loaded; for others, a banner says to start it in Spotify (Spotify ignores other apps' requests to switch).
-   - **Browse:** one card per library, opening its grid.
-4. Pick a scene. It plays full screen and loops. Start music in Spotify (on the TV or from your phone via Spotify Connect) and both play together.
-5. To keep a video and volume you like, save it as a **scene**: press the bookmark in the playback overlay, or hold OK on a video in the grid or the Recent row. It's saved at the current ambience volume. Saving the same video at the same volume again just tells you it's already saved.
-6. Press **Back** and the scene keeps playing behind the dashboard. The hero then offers **Watch**, **Next video** and **Stop**.
+Put a crackling fireplace on the TV, start a jazz playlist, and one of them stops. The Plex app takes Android's *audio focus* when it plays a video and pauses as soon as Spotify takes it back; Spotify does the same in return. Android is perfectly happy to mix two sounds. The only thing in the way is that tug-of-war.
 
-**Sleep timer** (header button with the moon, or the moon in the playback overlay): 15, 30, 60 or 90 minutes, or the end of the current Spotify track. The time left shows on the header button, in the overlay and in the idle caption. When it ends, the ambience fades out over a minute, Spotify pauses, and the video stops, so the Shield can sleep. "End of this track" pauses Spotify just before the song ends, then fades the ambience. Open it again to cancel; cancelling during the fade brings the volume straight back. Debug builds add a 30-second test timer with a 10-second fade.
+Underscore plays your videos **without ever asking for audio focus**, so the fire keeps crackling under the music. It levels each video to the loudness Spotify uses, so 100% sits right with the music, and it shows and controls what Spotify is playing without getting in its way.
 
-**Idle mode:** after 5 minutes without a button press (changeable in Settings, or off), the dashboard fades away to the playing scene with a small caption (scene and Spotify track), or dims if nothing is playing. Any button brings it back; that press only wakes it. Play/pause and volume keys pass straight through. The screen is kept on only while a scene is actually playing, so the Shield's screensaver and sleep still work otherwise.
+## Highlights
 
-**Settings** (top right of the dashboard):
-- **Plex:** server and library.
-- **Weather location:** a town search by Open-Meteo. Press OK on the box to type. Only the place you pick is ever sent; there's no IP-based lookup.
-- **Spotify:** access status (with the one-time grant command if it's missing) and the **Spotify caption during playback** switch.
-- **Sleep timer** (header button with the moon, or the moon in the playback overlay): 15, 30, 60 or 90 minutes, or the end of the current Spotify track. The time left shows on the header button, in the overlay and in the idle caption. When it ends, the ambience fades out over a minute, Spotify pauses, and the video stops, so the Shield can sleep. "End of this track" pauses Spotify just before the song ends, then fades the ambience. Open it again to cancel; cancelling during the fade brings the volume straight back. Debug builds add a 30-second test timer with a 10-second fade.
+- **Video and music together.** Ambience audio mixes with Spotify (or anything else), started in either order.
+- **Balanced automatically.** Each video is measured as it plays and levelled to music loudness, with a limiter so loud crackles never distort.
+- **A dashboard made for a TV.** Clock, weather, what's playing (scene and Spotify), your saved scenes, recent ambience, and your Plex libraries, all D-pad first.
+- **Scenes.** Save a video with its volume (and the Spotify playlist you had on) and bring it back in one press.
+- **Spotify, gently.** Track, artist and album art on the dashboard and in a corner caption, with play/pause/skip. No Spotify account linking.
+- **Sleep timer.** 15–90 minutes or "end of this track": the ambience fades out over a minute, Spotify pauses, the video stops, and the TV can sleep.
+- **Idle mode.** Leave the remote alone and the dashboard fades away to the scene with a small caption.
+- **Themes.** Four palettes plus seven holiday themes with faint, slowly drifting shapes, optionally switched on around each holiday.
+- **Private by design.** No analytics, no ads, no account of its own. Play history stays on the device.
 
-- **Idle mode:** 1, 2, 5, 10, 15 or 30 minutes, or off (OK steps through them).
-- **Theme:** Midnight Pine & Ember (default), Harbor Night, Plum & Rose, Charcoal & Moss, and holiday themes with faint background shapes: Martin Luther King Jr. Day (a dawn), Independence Day (slow fireworks), Labor Day (waves and gulls), Indigenous Peoples' Day (mountain ridges), Halloween (pumpkins and bats), Thanksgiving (falling leaves), Winter Holidays (trees, snow). OK on a swatch applies it at once. **Holiday themes automatically** puts each on around its holiday: the MLK, Labor Day and Indigenous Peoples' Day long weekends, July 2–5, October (Halloween), Thanksgiving week, and December 1–January 6.
-- **Sign out.**
+## Screenshots
 
-**Remote, during full-screen playback**
+> Screenshots are from a debug build's demo mode: the server name, account, weather town and Spotify track and covers are placeholders. The videos are from a real Plex library.
 
-| Button | What it does |
-|---|---|
-| Up / Down | Ambience volume, 5% steps, 0–150%. Each video is automatically leveled to the loudness Spotify uses for music, so **100% ≈ music loudness**. Above 100% adds up to +6 dB, with a limiter so crackles never distort. Saved between sessions. |
-| OK / center | Shows the overlay: progress, volume slider (Left/Right), the video controls large on their own row (back 30 s, pause/play, forward 30 s, next video), and below them a small row with **Info** (explains every control), **sleep timer** (moon), **Save as scene** (bookmark), the Spotify caption switch (music note) and dashboard. It hides after 6 seconds without a button press. |
-| Back | Hides the overlay, or leaves full screen. The scene keeps playing behind the screen you started it from (dashboard or grid). |
-| Play / pause | Controls **Spotify**, not the video. That's deliberate: the app has no media session. |
-| TV volume keys | Change the TV's volume, so both sounds change. |
+### Dashboard
 
-While a scene plays full screen, the bottom-left corner shows what Spotify is playing (art, track, artist). A paused track shows "Paused" and fades away after 10 seconds. It moves by a few pixels every 3 minutes so it never burns into an OLED screen. Switch it off in the overlay or in Settings.
+<p align="center">
+  <img src="docs/screenshots/dashboard.jpg" alt="Dashboard" width="880">
+</p>
 
-Back on the dashboard leaves the app, which stops the scene. Pressing Home and coming back picks the scene up where it was. The library grid opens on the video you played last.
+The app opens here every time. **Resume** has focus, so one press brings your last scene back. Beside it is whatever Spotify is playing, and under it a quiet line of stats: ambience time this week, your most-played scene, a pick for this time of day, and whether your Plex server is online.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/dashboard-rows.jpg" alt="Scenes, Recent ambience and Recently on Spotify rows"></td>
+    <td width="50%"><img src="docs/screenshots/scene-dialog.jpg" alt="Scene options dialog"></td>
+  </tr>
+  <tr>
+    <td>Further down: <strong>Scenes</strong>, <strong>Recent ambience</strong>, <strong>Recently on Spotify</strong> and your libraries.</td>
+    <td>Hold OK on a scene to play, rename or delete it, or to change its playlist.</td>
+  </tr>
+</table>
+
+### Watching
+
+<p align="center">
+  <img src="docs/screenshots/playback.jpg" alt="Full-screen playback with the Spotify caption" width="880">
+</p>
+
+Full screen, the scene loops forever. The small caption in the corner shows what Spotify is playing; it drifts a few pixels every few minutes so it never burns into an OLED screen, and you can switch it off. Press **Back** and the scene keeps playing behind the dashboard.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/overlay.jpg" alt="Playback controls"></td>
+    <td width="50%"><img src="docs/screenshots/help.jpg" alt="Controls help"></td>
+  </tr>
+  <tr>
+    <td>Press <strong>OK</strong> for the controls: ambience volume, the video controls, and a small row for info, sleep timer, save as scene, the Spotify caption and the dashboard.</td>
+    <td>The <strong>info</strong> button explains every button and remote key.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/sleep-timer.jpg" alt="Sleep timer"></td>
+    <td><img src="docs/screenshots/dashboard-over-scene.jpg" alt="Dashboard over the playing scene"></td>
+  </tr>
+  <tr>
+    <td>The <strong>sleep timer</strong>, from the header or the controls.</td>
+    <td>The dashboard over the playing scene.</td>
+  </tr>
+</table>
+
+### Library, settings and sign-in
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/library.jpg" alt="Library grid"></td>
+    <td width="50%"><img src="docs/screenshots/settings.jpg" alt="Settings"></td>
+  </tr>
+  <tr>
+    <td>Any Plex video library as a grid, opening on the video you played last.</td>
+    <td>Settings: Plex server and library, weather town, Spotify, look, idle mode.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/signin.jpg" alt="Sign in to Plex"></td>
+    <td><img src="docs/screenshots/startup.jpg" alt="Startup screen"></td>
+  </tr>
+  <tr>
+    <td>First run: sign in with a code at plex.tv/link (or scan it).</td>
+    <td>The startup screen, with a little attitude.</td>
+  </tr>
+</table>
+
+### Themes
+
+Settings → Look → **Theme**. Everything recolours the moment you pick one.
+
+<p align="center">
+  <img src="docs/screenshots/theme-picker.jpg" alt="Theme picker" width="880">
+</p>
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/theme-midnight.jpg" alt="Midnight Pine and Ember"><br><sub>Midnight Pine &amp; Ember (default)</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-harbor.jpg" alt="Harbor Night"><br><sub>Harbor Night</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-plum.jpg" alt="Plum and Rose"><br><sub>Plum &amp; Rose</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-moss.jpg" alt="Charcoal and Moss"><br><sub>Charcoal &amp; Moss</sub></td>
+  </tr>
+</table>
+
+**Holiday themes** add faint, low-detail shapes behind the screens (never over your video), and can switch on by themselves around each holiday:
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/theme-mlk.jpg" alt="Martin Luther King Jr. Day"><br><sub>Martin Luther King Jr. Day: a quiet dawn</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-july4.jpg" alt="Independence Day"><br><sub>Independence Day: slow fireworks</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-labor.jpg" alt="Labor Day"><br><sub>Labor Day: waves and gulls</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/theme-indigenous.jpg" alt="Indigenous Peoples' Day"><br><sub>Indigenous Peoples' Day: mountain ridges</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-halloween.jpg" alt="Halloween"><br><sub>Halloween: pumpkins and bats</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-thanksgiving.jpg" alt="Thanksgiving"><br><sub>Thanksgiving: falling leaves</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/theme-winter.jpg" alt="Winter Holidays"><br><sub>Winter Holidays: trees and snow</sub></td>
+    <td align="center"><img src="docs/screenshots/startup-winter.jpg" alt="Winter startup screen"><br><sub>…with snow on the startup screen</sub></td>
+    <td align="center"><img src="docs/screenshots/startup-halloween.jpg" alt="Halloween startup screen"><br><sub>Halloween startup screen</sub></td>
+  </tr>
+</table>
+
+## Requirements
+
+- **An Android TV device**, Android 9 or newer. Built and tested on an **NVIDIA SHIELD** (Android 11); other Android TV / Google TV devices should work but haven't been tested.
+- **A Plex Media Server** with at least one video library, and a Plex account.
+- **Optional:** the **Spotify** Android TV app on the same device, for the now-playing card, caption, scene playlists and sleep timer pause. Any Spotify account works; no linking needed.
 
 ## Build and install
 
-You need the dev environment from [SETUP.md](SETUP.md): the `android` distrobox with JDK 25 and the Android SDK command-line tools. Run these inside the box, from the project folder.
+Underscore isn't on the Play Store; you build it and sideload it.
+
+You need **JDK 25** (what it's developed and tested with), the **Android SDK** command-line tools (platform 37) and **adb**. The Gradle wrapper fetches everything else.
 
 ```bash
-source ~/.bashrc.d/android.sh          # JAVA_HOME, ANDROID_HOME, PATH
-./gradlew assembleDebug                # → app/build/outputs/apk/debug/app-debug.apk
+git clone https://github.com/lankyjames/AmbienceApp.git
+cd AmbienceApp
+./gradlew assembleDebug        # → app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Install over Wi-Fi. The Shield needs developer options with **Network debugging** turned on: Settings → Device Preferences → About → tap Build 7 times, then Device Preferences → Developer options. Use the IP address shown there:
+Turn on network debugging on the TV. On a SHIELD: Settings → Device Preferences → About → highlight **Build** and press OK 7 times, then Device Preferences → Developer options → **Network debugging**, and note the IP address it shows.
 
 ```bash
-adb connect <SHIELD_IP>:5555           # accept "Allow debugging?" on the TV the first time
+adb connect <TV_IP>:5555       # accept "Allow debugging?" on the TV the first time
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`-r` keeps the app's data, so you stay signed in. Uninstalling the app signs you out.
+`-r` keeps the app's data, so you stay signed in. Underscore then appears in the TV's apps.
 
-**Spotify now-playing access** (one time, after the first install). The Shield's Settings has no "Notification access" screen, so grant it over adb. This lets Underscore read and control what Spotify is playing (track, artist, album art, play/pause/skip). It survives reinstalls with `-r`, but uninstalling removes it.
+<details>
+<summary><strong>Developing on Bazzite / Fedora Atomic?</strong></summary>
 
-```bash
-adb shell cmd notification allow_listener com.lankyjames.underscore/com.lankyjames.underscore.spotify.NowPlayingListener
-```
+[docs/SETUP.md](docs/SETUP.md) describes the environment it was built in: the tools live in a Fedora distrobox, nothing is layered onto the host.
+</details>
 
-To revoke it, use `disallow_listener` with the same component.
+## First run
 
-**Logs**, when something goes wrong:
+1. **Sign in to Plex.** Open Underscore, go to **plex.tv/link** on your phone, and enter the code on the TV (or scan the QR code). Then pick your server and a video library. All three are remembered.
+2. **Let it see Spotify (optional, once).** Android only lets an app read another app's "now playing" if it has *notification access*. The SHIELD has no settings screen for that, so grant it from your computer:
+
+   ```bash
+   adb shell cmd notification allow_listener com.lankyjames.underscore/com.lankyjames.underscore.spotify.NowPlayingListener
+   ```
+
+   On devices that do have the screen, it's usually under Settings → Apps → Special app access → Notification access. Underscore only reads Spotify's media session; notifications themselves are ignored. Revoke it any time with `disallow_listener`.
+3. **Pick a weather town (optional).** Settings → Weather location → press OK on the box and type a town.
+
+## Using it
+
+**On the dashboard:** OK plays or opens whatever is focused. **Hold OK** on a video (in the grid or Recent) to save it as a scene, or on a scene for its options. **Back** on the dashboard leaves the app and stops the scene; pressing Home instead keeps your place for later.
+
+**During full-screen playback:**
+
+| Button | What it does |
+|---|---|
+| **OK** | Show the controls. They hide after 6 seconds without a press. |
+| **Up / Down** | Ambience volume in 5% steps, 0–150%. 100% sits at music loudness; above that adds up to +6 dB, with a limiter. Remembered. |
+| **Back** | Hide the controls, then back to the dashboard (the scene keeps playing). |
+| **Play / pause** | Controls **Spotify**, never the video. On purpose: Underscore has no media session of its own. |
+| **TV volume** | Both sounds together. |
+
+**Scenes** remember a video, its ambience volume and the Spotify playlist that was playing when you saved it. Playing a scene resumes that playlist if Spotify has it loaded. (Spotify doesn't let other apps switch playlists, so if a different one is loaded, a note tells you which to start.)
+
+**Settings** (top right of the dashboard): Plex server and library · weather town · Spotify access and the corner caption · theme and automatic holiday themes · idle mode delay (1–30 minutes, or off) · sign out.
+
+## Privacy
+
+- **No analytics, no ads, no tracking**, and no Underscore account.
+- **Plex:** talks only to plex.tv (sign-in, finding your servers) and your own server. The sign-in token is encrypted with the Android Keystore and never logged.
+- **Weather:** the town you search for and the place you pick go to [Open-Meteo](https://open-meteo.com). Nothing is looked up from your IP address, and without a town no weather calls are made.
+- **Spotify:** read on the device from Spotify's own media session. To name the playlists you've played, their public share link goes to Spotify's public embed lookup (no account involved).
+- **Play history, scenes and settings** stay on the device and are excluded from backups.
+
+## How it works
+
+The interesting parts, for the curious:
+
+- **No audio focus, ever.** Playback uses Media3 ExoPlayer with focus handling turned off; nothing ever requests or reacts to focus, so Spotify can't pause it and it can't pause Spotify.
+- **Mixable audio.** Surround or passthrough audio (AC-3, E-AC-3, DTS) can't be mixed, so audio is always decoded to PCM on the device. If the device can't decode a track, Plex is asked to transcode just the audio to stereo AAC while the video streams untouched.
+- **Loudness levelling.** An ITU-R BS.1770 meter measures each video as it plays and nudges it toward −14 LUFS (where Spotify normalises music), with a look-ahead limiter at −1 dBFS.
+- **Spotify without the Web API.** A `NotificationListenerService` grant lets the app read Spotify's media session (track, art, state, playlist) and send play/pause/skip through it.
+
+The full design notes and the phase-by-phase build log are in [`docs/`](docs).
+
+## Roadmap
+
+**Planned**
+
+- **Spring and summer themes**, with their own background shapes, optionally on for the whole season (holiday themes still win on their dates).
+
+**Being considered**
+
+- **Signed release builds** on GitHub Releases, so you don't have to build it yourself.
+- **Testing on more devices** (Chromecast with Google TV, other Android TV boxes).
+- **Spotify Web API ("Level 2")**: browsing all your playlists from the TV and switching between them. Shelved for now: Spotify's developer rules make TV sign-in awkward, and its policy on pairing music with video is a poor fit. See [the notes](docs/PROGRESS.md).
+
+Ideas and bug reports are welcome as issues.
+
+## Project docs
+
+| | |
+|---|---|
+| [docs/DESIGN.md](docs/DESIGN.md) | Visual design: palette, type, focus rules, branding |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | Build log and every design decision, phase by phase |
+| [docs/PROMPTS.md](docs/PROMPTS.md) | The phase plan the app was built from |
+| [docs/SETUP.md](docs/SETUP.md) | The development environment (Bazzite + distrobox) |
+| [CLAUDE.md](CLAUDE.md) | Project brief and requirements |
+
+Underscore was built with [Claude Code](https://claude.com/claude-code), one phase at a time; the docs above are that record.
+
+<details>
+<summary><strong>Debugging tips</strong></summary>
 
 ```bash
 adb logcat -v time Underscore:V AndroidRuntime:E '*:S'
 ```
 
-These show the stream choice (`Plan for …`), what Plex's transcoder does (`Video … -> copy`, `Audio … -> transcode`), audio levels, retries and errors. Tokens are never logged.
+Logs show the stream choice, what Plex's transcoder does, audio levels, retries and errors; tokens are never logged. `./gradlew lintDebug` and `./gradlew testDebugUnitTest` run the checks.
 
-**Checks:** `./gradlew lintDebug` (report in `app/build/reports/`).
+Debug builds add a few developer extras: a **Test video** button, a 30-second sleep timer, and adb broadcasts for testing (`am broadcast -a com.lankyjames.underscore.debug.SPOTIFY --es cmd …`, e.g. `demo`, `theme`, `holdok`, `inspect`).
+</details>
 
-Debug builds also have a **Test video** button in the top bar (a public sample clip, for checking audio mixing without Plex). The remote's fast-forward key jumps to 15 seconds before the end, for testing looping.
+## Credits
+
+- Weather and town search: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), with location data from [GeoNames](https://www.geonames.org).
+- Player icons: path data from Google's [Material icons](https://fonts.google.com/icons) (Apache 2.0).
+- The wordmark is set in [Source Serif 4](https://github.com/adobe-fonts/source-serif) (SIL Open Font License), stored as outlines.
+- Built on [Jetpack Compose for TV](https://developer.android.com/training/tv/playback/compose), [Media3](https://developer.android.com/media/media3), [OkHttp](https://square.github.io/okhttp/), [Coil](https://coil-kt.github.io/coil/) and [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization).
+
+## License
+
+[MIT](LICENSE) © 2026 Lanky James
+
+Underscore is an independent project, not affiliated with or endorsed by Plex, Spotify or NVIDIA. Plex, Spotify and SHIELD are trademarks of their respective owners.

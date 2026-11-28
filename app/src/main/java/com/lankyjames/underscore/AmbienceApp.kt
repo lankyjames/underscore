@@ -81,6 +81,8 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
                     "inspect" -> SpotifyNowPlaying.inspect()
                     "losesurface" -> playback.debugLoseSurface()
                     "theme" -> uiPrefs.setTheme(intent.getStringExtra("id") ?: "midnight")
+                    "demo" -> com.lankyjames.underscore.ui.Demo.on = intent.getBooleanExtra("on", true)
+                    "preview" -> com.lankyjames.underscore.ui.Demo.preview = intent.getStringExtra("screen")?.takeIf { it != "off" }
                 }
             }
         }

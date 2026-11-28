@@ -32,6 +32,7 @@ import kotlinx.coroutines.delay
 import com.lankyjames.underscore.ui.IdleCaption
 import com.lankyjames.underscore.ui.SleepTimerDialog
 import com.lankyjames.underscore.ui.StartupScreen
+import com.lankyjames.underscore.ui.Demo
 import com.lankyjames.underscore.ui.ThemePickerDialog
 import com.lankyjames.underscore.ui.Themes
 import com.lankyjames.underscore.ui.HolidayBackdrop
@@ -105,16 +106,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             AmbienceTheme {
-                val state by viewModel.state.collectAsStateWithLifecycle()
+                val realState by viewModel.state.collectAsStateWithLifecycle()
+                // Debug demo mode (README screenshots): neutral names, town, Spotify track and covers.
+                val state = Demo.state(realState)
                 val watching by viewModel.watching.collectAsStateWithLifecycle()
                 val banner by viewModel.banner.collectAsStateWithLifecycle()
                 val recent by viewModel.recent.collectAsStateWithLifecycle()
-                val weather by viewModel.weather.collectAsStateWithLifecycle()
-                val scenes by viewModel.scenes.collectAsStateWithLifecycle()
+                val realWeather by viewModel.weather.collectAsStateWithLifecycle()
+                val weather = Demo.weather(realWeather)
+                val realScenes by viewModel.scenes.collectAsStateWithLifecycle()
+                val scenes = Demo.scenes(realScenes)
                 val stats by viewModel.stats.collectAsStateWithLifecycle()
-                val spotifyRecent by viewModel.spotifyRecent.collectAsStateWithLifecycle()
+                val realSpotifyRecent by viewModel.spotifyRecent.collectAsStateWithLifecycle()
+                val spotifyRecent = Demo.spotifyRecent(realSpotifyRecent)
                 val serverStatus by viewModel.serverStatus.collectAsStateWithLifecycle()
-                val nowPlaying by SpotifyNowPlaying.state.collectAsStateWithLifecycle()
+                val realNowPlaying by SpotifyNowPlaying.state.collectAsStateWithLifecycle()
+                val nowPlaying = Demo.nowPlaying(realNowPlaying)
                 val spotifyAccess by SpotifyNowPlaying.access.collectAsStateWithLifecycle()
                 val active = playback.isActive
                 // The startup screen, paced so it's up at least 5 s and every status can be read.
@@ -260,6 +267,12 @@ class MainActivity : ComponentActivity() {
                             "Asking Home Server what's on the shelves.",
                         )
                         if (step >= 0) StartupScreen(previews[step.coerceAtMost(previews.lastIndex)])
+                    }
+
+                    if (BuildConfig.DEBUG && Demo.preview == "signin") {
+                        Surface(Modifier.fillMaxSize(), colors = SurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.background)) {
+                            SignInScreen(Demo.signIn())
+                        }
                     }
 
                     banner?.let {

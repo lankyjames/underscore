@@ -1,4 +1,4 @@
-# Ambience Player — project brief
+# Underscore — project brief
 
 An Android TV app for an NVIDIA Shield that plays ambience videos (rain, fireplace, nature scenes) from my Plex server **with their sound on**, while Spotify plays music over the top. Both audio streams must be audible at the same time.
 
@@ -35,7 +35,7 @@ The Plex Android TV app takes Android audio focus when it plays video and pauses
 - During playback, pressing OK/center shows an overlay: ambience volume slider, "next video", "back to library". Overlay hides after a few seconds of inactivity.
 - Back from playback returns to where playback was started (dashboard or grid).
 - D-pad focus must be obvious and never get lost.
-- Visual style follows DESIGN.md and `AmbienceTheme.kt` (Midnight Pine & Ember). No hard-coded colors in screens.
+- Visual style follows docs/DESIGN.md and `AmbienceTheme.kt` (Midnight Pine & Ember). No hard-coded colors in screens.
 
 ## Dashboard
 
@@ -54,18 +54,18 @@ The screen the app opens to every time. Horizontal rows on the Pine background, 
 
 - **Level 1 (on-device, no Spotify account linking):** a `NotificationListenerService` plus `MediaSessionManager.getActiveSessions()` reads the Spotify TV app's media session (track, artist, album art, playback state) and sends play/pause/skip through its `MediaController`. This only *reads and controls Spotify's* session; this app still never creates its own MediaSession and never takes audio focus (requirements 1 and 4). Needs notification-listener access granted once.
 - **Level 1.5 (on-device, no Web API, built):** Spotify's media session also reports the playing context (`com.spotify.music.extra.CONTEXT_URI`, e.g. `spotify:playlist:…`) and supports "play from URI". Scenes store the context playing when saved and start it with `playFromUri`; the Spotify row lists contexts seen playing, named via Spotify's public oEmbed endpoint (no account). Needs the Spotify TV app running on the Shield.
-- **Level 2 (Spotify Web API): shelved.** Checked 2026-11-28: the endpoints still work in Development Mode, but sign-in needs an HTTPS hop (Spotify allows only HTTPS or loopback redirects, and no device flow for third parties), and Spotify's Developer Policy (III.6) forbids synchronizing sound recordings with video, which a video + playlist scene resembles. Revisit only for browsing all playlists from the TV. See PROGRESS.md.
+- **Level 2 (Spotify Web API): shelved.** Checked 2026-11-28: the endpoints still work in Development Mode, but sign-in needs an HTTPS hop (Spotify allows only HTTPS or loopback redirects, and no device flow for third parties), and Spotify's Developer Policy (III.6) forbids synchronizing sound recordings with video, which a video + playlist scene resembles. Revisit only for browsing all playlists from the TV. See docs/PROGRESS.md.
 
 ## Development environment
 
-- Host OS is Bazzite (Fedora Atomic, immutable). All dev tools live in a **Fedora 44 distrobox named `android`**. Install packages inside the box with `sudo dnf`; never use `rpm-ostree` on the host. See SETUP.md.
+- Host OS is Bazzite (Fedora Atomic, immutable). All dev tools live in a **Fedora 44 distrobox named `android`**. Install packages inside the box with `sudo dnf`; never use `rpm-ostree` on the host. See docs/SETUP.md.
 - JDK is **OpenJDK 25** (`java-25-openjdk-devel`; Java 21 isn't packaged for Fedora 44). Use Gradle wrapper and Android Gradle Plugin versions that officially support running on JDK 25 — check current compatibility docs.
 - Android SDK lives at `~/Android/Sdk` (command-line tools only, no Android Studio). Env vars come from `~/.bashrc.d/android.sh`.
 - Build with Gradle from the terminal (`./gradlew assembleDebug`).
 - Install over Wi-Fi: Shield has developer options + network debugging enabled; `adb connect <SHIELD_IP>:5555`, then `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
 - Debug with `adb logcat` filtered to the app's tag.
 - Ask me for the Shield's IP address; don't guess it.
-- Toolchain pins and their reasons (Gradle 9.7.x / AGP 9.5 / Kotlin 2.4.21, compileSdk 37.2, AGP built-in Kotlin, Media3 `@OptIn`, PCM-only output provider) are in PROGRESS.md → "Decisions so far". Read them before changing build versions.
+- Toolchain pins and their reasons (Gradle 9.7.x / AGP 9.5 / Kotlin 2.4.21, compileSdk 37.2, AGP built-in Kotlin, Media3 `@OptIn`, PCM-only output provider) are in docs/PROGRESS.md → "Decisions so far". Read them before changing build versions.
 
 ## Out of scope for now
 
@@ -74,6 +74,6 @@ The screen the app opens to every time. Horizontal rows on the Pine background, 
 
 ## Working agreements
 
-- Work in phases (see PROMPTS.md). Finish and verify each phase on the real Shield before starting the next.
-- Commit at the end of each phase with a clear message, and update PROGRESS.md (status, decisions made, anything left open).
+- Work in phases (see docs/PROMPTS.md). Finish and verify each phase on the real Shield before starting the next.
+- Commit at the end of each phase with a clear message, and update docs/PROGRESS.md (status, decisions made, anything left open).
 - When an API detail is uncertain (Plex endpoints, Media3 audio sink configuration), check current documentation rather than guessing, and tell me what you verified.

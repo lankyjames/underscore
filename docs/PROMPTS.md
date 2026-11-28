@@ -1,4 +1,8 @@
-# Ambience Player — Claude Code prompts
+# Underscore — Claude Code prompts
+
+> **About this file:** part of the development record for Underscore, which was built phase by phase with [Claude Code](https://claude.com/claude-code). It's written to the project owner ("you" means them). For using the app, see the [README](../README.md).
+
+The app was called Ambience Player until it was renamed Underscore in Phase 4.
 
 Run these in order in Claude Code, from inside the project folder with CLAUDE.md in it. Wait for each phase to work on the Shield before moving on.
 
