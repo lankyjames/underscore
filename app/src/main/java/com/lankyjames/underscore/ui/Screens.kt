@@ -42,11 +42,7 @@ import kotlinx.coroutines.delay
 private val ScreenPadding = Modifier.padding(horizontal = 80.dp, vertical = 56.dp)
 
 @Composable
-fun LoadingScreen(state: UiState.Loading) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(state.message, style = MaterialTheme.typography.headlineSmall)
-    }
-}
+fun LoadingScreen(state: UiState.Loading) = StartupScreen(state.message)
 
 @Composable
 fun SignInScreen(state: UiState.SignIn) {

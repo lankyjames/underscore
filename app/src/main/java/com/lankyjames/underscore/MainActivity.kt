@@ -29,6 +29,9 @@ import android.os.SystemClock
 import kotlinx.coroutines.delay
 import com.lankyjames.underscore.ui.IdleCaption
 import com.lankyjames.underscore.ui.SleepTimerDialog
+import com.lankyjames.underscore.ui.StartupScreen
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import com.lankyjames.underscore.ui.LocalUserActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -197,6 +200,27 @@ class MainActivity : ComponentActivity() {
                                 onDismiss = { sleepDialog = false },
                             )
                         }
+                    }
+
+                    // Debug builds: `am start -n …/.MainActivity --ez preview_startup true` holds the
+                    // startup screen for 25 s, stepping through its messages (startup is too quick to look at).
+                    if (BuildConfig.DEBUG && intent.getBooleanExtra("preview_startup", false)) {
+                        var step by remember { mutableIntStateOf(0) }
+                        LaunchedEffect(Unit) {
+                            repeat(6) { delay(4_000); step++ }
+                            intent.removeExtra("preview_startup")
+                            step = -1
+                        }
+                        val previews = listOf(
+                            "Waking up. Don't rush me.",
+                            "Checking Plex still remembers you.",
+                            "Looking for your Plex server. Probably under the couch.",
+                            "Knocking on Home Server's door.",
+                            "Asking Home Server what's on the shelves.",
+                            "Asking Home Server what's on the shelves.",
+                            "Asking Home Server what's on the shelves.",
+                        )
+                        if (step >= 0) StartupScreen(previews[step.coerceAtMost(previews.lastIndex)])
                     }
 
                     banner?.let {

@@ -158,7 +158,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val deviceKey = DeviceKey()
     private val http = (app as AmbienceApp).http
 
-    private val _state = MutableStateFlow<UiState>(UiState.Loading("Starting…"))
+    private val _state = MutableStateFlow<UiState>(UiState.Loading("Waking up. Don't rush me."))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private val ready = CompletableDeferred<Unit>()
@@ -263,7 +263,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun changeServer() {
         runFlow {
-            _state.value = UiState.Loading("Finding your Plex servers…")
+            _state.value = UiState.Loading("Looking for your Plex server. Probably under the couch.")
             val token = authToken ?: return@runFlow startup()
             if (loadServers(token)) showPicker()
         }
@@ -276,7 +276,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun changeLibrary() {
         runFlow {
             val server = pms ?: return@runFlow startup()
-            _state.value = UiState.Loading("Loading libraries from ${server.connection.serverName}…")
+            _state.value = UiState.Loading("Asking ${server.connection.serverName} what's on the shelves.")
             if (loadLibraries(server)) showLibraryPicker()
         }
     }
@@ -694,7 +694,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun reauthenticate() {
         Log.i(TAG, "Plex rejected the sign-in (401); refreshing it")
-        _state.value = UiState.Loading("Refreshing your Plex sign-in…")
+        _state.value = UiState.Loading("Plex forgot who we are. Jogging its memory.")
         val token = refresh() ?: return
         afterSignIn(token)
     }
@@ -710,7 +710,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun startup() {
-        _state.value = UiState.Loading("Checking your Plex sign-in…")
+        _state.value = UiState.Loading("Checking Plex still remembers you.")
         val stored = store.authToken() ?: return signIn()
         val token = validToken(stored) ?: return
         afterSignIn(token)
@@ -855,11 +855,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun afterSignIn(token: String) {
-        _state.value = UiState.Loading("Finding your Plex servers…")
+        _state.value = UiState.Loading("Looking for your Plex server. Probably under the couch.")
         if (!loadServers(token)) return
         val saved = store.selectedServerId()?.let { id -> servers.firstOrNull { it.clientIdentifier == id } }
         if (saved == null) return showPicker()
-        _state.value = UiState.Loading("Connecting to ${saved.name}…")
+        _state.value = UiState.Loading("Knocking on ${saved.name}'s door.")
         val connection = connector.connect(saved, token)
         if (connection != null) openServer(connection) else serverUnreachable(saved.name, offline = !saved.presence)
     }
@@ -901,7 +901,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Log.i(TAG, "Using '${connection.serverName}' via ${connection.kind} ${if (connection.secure) "https" else "http"} ${ServerConnector.hostOf(connection.uri)}")
         val server = PmsApi(http, clientInfo, connection)
         pms = server
-        _state.value = UiState.Loading("Loading libraries from ${connection.serverName}…")
+        _state.value = UiState.Loading("Asking ${connection.serverName} what's on the shelves.")
         if (!loadLibraries(server)) return
         val saved = store.selectedLibraryKey()?.let { key -> libraries.firstOrNull { it.key == key } }
         if (saved != null) {
