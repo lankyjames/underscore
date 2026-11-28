@@ -1,8 +1,8 @@
-# Ambience Player — design
+# Underscore — design
 
-Visual direction for the app, written 2026-11-27. The palette is **Midnight Pine & Ember**, chosen to feel calm next to fire and nature footage. The code is in `app/src/main/java/com/lankyjames/underscore/ui/AmbienceTheme.kt`.
+Visual direction for the app, written 2026-11-27. The palette is **Midnight Pine & Ember**: deep pine greens, warm linen text and one ember accent, calm next to fire and nature footage. The code is in `app/src/main/java/com/lankyjames/underscore/ui/AmbienceTheme.kt`.
 
-**Status:** proposal. `AmbienceTheme.kt` exists but nothing uses it yet. Apply it after Phase 4 is committed (see "Applying it" below).
+**Status:** proposal. `AmbienceTheme.kt` exists but nothing uses it yet. It gets applied in the dashboard and design phase (see "Applying it" below).
 
 ## Palette
 
@@ -23,7 +23,7 @@ Dark only. Five base colors; every other shade is mixed from them.
 | EmberLine | `#745940` | Accent borders |
 | EmberDeep | `#5C4130` | Ember container: selected chips, the "Last played" tag |
 | OnEmber | `#071717` | Text on ember |
-| Coral | `#E8836F` | Errors (new) |
+| Coral | `#E8836F` | Errors |
 | CoralDeep / CoralPale | `#5A2A24` / `#F6D5CC` | Error container and the text on it |
 | Sage | `#8CC5A0` | Connected / OK |
 | Scrim | black | Gradients and scrims over video |
@@ -44,14 +44,14 @@ Text on its container: OnEmber on Ember 7.0; Linen on EmberDeep 7.5; CoralPale o
 
 1. **Card focus rings are Linen, never Ember.** The thumbnails are fireplaces, sunsets and candlelight, so an ember ring vanishes on exactly the videos used most. Keep the current 3 dp ring, 1.08× scale and 25% glow; only the color changes from white to Linen. Ember is for buttons, selected states and status text.
 2. **Over video, use a black scrim, not pine.** A pine-tinted gradient makes video look muddy. Panels floating over video use `AmbienceTokens.PanelOverVideo` (Surface at 94%).
-3. **One accent.** Ember replaces Plex gold, amber and cyan. Don't add a second accent hue for decoration; Sage and Coral are for status only.
+3. **One accent.** Ember replaces Plex gold and amber. Don't add a second accent hue for decoration; Sage and Coral are for status only.
 4. **No large gradients on backgrounds.** Subtle gradients across very dark colors band on many TVs.
 5. **TV safe area:** 48 dp side margins (as now), about 27 dp top and bottom.
 6. **D-pad focus must always be visible:** the focused item gets the Linen ring (cards), the Linen fill (tv-material buttons do this by default with this scheme: focused container = `onSurface`), or SurfaceFocus plus a Linen label (list rows).
 
 ## Type (optional, later)
 
-Suggested pairing: **Source Serif 4** for headings and **IBM Plex Sans** for body text, with **IBM Plex Mono** for figures and the sign-in code. All three are OFL-licensed, so they can be bundled. Android needs `.ttf` files in `res/font/`. Use the serif only at `headlineSmall` and up; at TV distance, body text stays sans. Until fonts are added, the default typography is fine.
+Suggested pairing: **Source Serif 4** for headings and **IBM Plex Sans** for body text, with **IBM Plex Mono** for figures and the sign-in code. All three are OFL-licensed, so they can be bundled as `.ttf` files in `res/font/`. Use the serif only at `headlineSmall` and up; at TV distance, body text stays sans. Until fonts are added, the default typography is fine.
 
 ## Applying it
 
@@ -68,7 +68,7 @@ These are the hard-coded colors that the tokens replace. All edits are mechanica
 | `Screens.kt` | `ErrorText` `#FF8A80` | `AmbienceTokens.ErrorText` |
 | `Screens.kt` | QR panel `Color(0xFF1C2127)` | `AmbiencePalette.Surface` |
 | `PlayerOverlay.kt` | `Amber` `#F4B860` | `AmbienceTokens.StatusText` |
-| `PlayerOverlay.kt` | `Cyan` `#7FE3FF` (focus ring and hint) | `AmbienceTokens.FocusRing` / `HintText` |
+| `PlayerOverlay.kt` | control focus disc (white 92%, `Ink` glyph) and hint text | `AmbienceTokens.FocusRing` (Linen) with a Pine glyph / `HintText` |
 | `PlayerOverlay.kt` | error panel `Color(0xF01C2127)` | `AmbienceTokens.PanelOverVideo` |
 | `PlayerOverlay.kt` | black gradient scrim | keep |
 | `res/values/colors.xml` | `ic_launcher_background` `#12293A` | `#091B1B` (and re-render the banner on pine) |
