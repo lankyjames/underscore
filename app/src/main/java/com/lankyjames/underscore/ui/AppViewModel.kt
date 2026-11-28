@@ -375,20 +375,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         startPlaying(server, section, items, item, volumePercent = scene.volumePercent)
     }
 
-    /**
-     * A scene's playlist: start it on the Shield's Spotify, unless it's already playing. If
-     * Spotify isn't running here, say so (the video still starts).
-     */
+    /** A scene's playlist (see [startSpotifyContext]). */
     private fun startSceneSpotify(scene: SavedScene) {
         val uri = scene.spotifyUri ?: return
-        val now = SpotifyNowPlaying.state.value
-        if (now?.contextUri == uri && now.isPlaying) return
-        if (!SpotifyNowPlaying.playUri(uri)) showBanner("To hear ${scene.spotifyName ?: "this scene's playlist"}, open Spotify on the Shield first.")
+        viewModelScope.launch { startSpotifyContext(uri, scene.spotifyName) }
     }
 
-    /** Dashboard "Recently on Spotify": play that playlist/album on the Shield's Spotify. */
+    /** Dashboard "Recently on Spotify" (see [startSpotifyContext]). */
     fun playSpotifyContext(context: SpotifyContext) {
-        if (!SpotifyNowPlaying.playUri(context.uri)) showBanner("Open Spotify on the Shield first, then try again.")
+        viewModelScope.launch { startSpotifyContext(context.uri, context.name) }
+    }
+
+    /**
+     * Gets [uri] playing in the Shield's Spotify as far as Spotify allows: if it's what Spotify
+     * already has loaded, resume it (that works); otherwise ask, check a few seconds later, and
+     * if Spotify didn't switch (it ignores other apps today), say which playlist to start. Never
+     * resumes a different playlist than the one asked for.
+     */
+    private suspend fun startSpotifyContext(uri: String, name: String?) {
+        val label = name ?: "this playlist"
+        val now = SpotifyNowPlaying.state.value
+        if (now == null || !SpotifyNowPlaying.access.value) return showBanner("Open Spotify on the Shield to hear $label.")
+        if (now.contextUri == uri) {
+            if (!now.isPlaying) SpotifyNowPlaying.resume()
+            return
+        }
+        if (!SpotifyNowPlaying.requestUri(uri)) return showBanner("Start $label in Spotify on the Shield or from your phone.")
+        delay(4_000)
+        if (SpotifyNowPlaying.state.value?.contextUri != uri) {
+            Log.i(TAG, "Spotify didn't switch to $uri")
+            showBanner("Spotify won't let other apps change the playlist. Start $label in Spotify or from your phone.")
+        }
     }
 
     /** Scene options: give a scene the playlist playing now, or ([useCurrent] false) none. */

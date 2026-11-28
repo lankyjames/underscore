@@ -22,6 +22,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -152,7 +153,8 @@ class MainActivity : ComponentActivity() {
                 )
 
                 Box(Modifier.fillMaxSize().background(if (active) Color.Black else MaterialTheme.colorScheme.background)) {
-                    if (active) ContentFrame(player = playback.player, modifier = Modifier.fillMaxSize())
+                    // Re-keyed if the video surface is lost (see AmbiencePlayback.surfaceGeneration).
+                    if (active) key(playback.surfaceGeneration) { ContentFrame(player = playback.player, modifier = Modifier.fillMaxSize()) }
 
                     val sleepLabel = sleepTimer.label()
                     if (watching && active) {

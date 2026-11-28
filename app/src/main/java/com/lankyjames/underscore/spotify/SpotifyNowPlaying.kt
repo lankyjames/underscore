@@ -125,15 +125,19 @@ object SpotifyNowPlaying {
 
     fun skipPrevious() = controller?.transportControls?.skipToPrevious()
 
+    /** Resumes Spotify if it's paused. */
+    fun resume() = controller?.transportControls?.play()
+
     /**
-     * Asks Spotify on this device to play [uri] (a playlist, album or artist) through its media
-     * session's "play from URI" ("Level 1.5": no Web API). False if Spotify isn't running here
-     * or doesn't offer it.
+     * Asks Spotify to play [uri] through its media session's "play from URI". Spotify advertises
+     * the action but, tested on the Shield (2026-11-28), ignores it from other apps, playing
+     * or paused, in every URI form; callers check the context afterwards. Sent anyway in case
+     * a Spotify update starts honouring it. False if there's no Spotify session here.
      */
-    fun playUri(uri: String): Boolean {
+    fun requestUri(uri: String): Boolean {
         val c = controller ?: return false
         if (((c.playbackState?.actions ?: 0L) and PlaybackState.ACTION_PLAY_FROM_URI) == 0L) return false
-        Log.i(TAG, "Spotify: play $uri")
+        Log.i(TAG, "Spotify: asked to play $uri")
         c.transportControls.playFromUri(uri.toUri(), null)
         return true
     }

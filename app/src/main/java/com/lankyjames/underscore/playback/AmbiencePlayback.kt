@@ -3,6 +3,7 @@ package com.lankyjames.underscore.playback
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
@@ -312,6 +313,42 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         player = buildPlayer(next)
     }
 
+    /**
+     * Bumped to rebuild the video view. Sometimes the view's surface goes away a moment after
+     * the player attaches (seen once on the Shield: 1920x1080, then 0x0 two ms later, never
+     * back), leaving the scene's sound playing over black. If the surface stays gone while a
+     * scene should be on screen, MainActivity re-keys the video view, which attaches a fresh one.
+     */
+    var surfaceGeneration by mutableIntStateOf(0)
+        private set
+
+    private val surfaceRebuilds = ArrayDeque<Long>()
+
+    private fun onVideoSurface(owner: ExoPlayer, width: Int, height: Int) {
+        if (width != 0 || height != 0) {
+            if (width > 0) Log.i(TAG, "Video surface ${width}x$height")
+            return
+        }
+        handler.postDelayed({
+            // Still the same player, still on screen, still no surface: rebuild (at most 3 a minute).
+            if (owner !== player || !visible || request == null || owner.surfaceSize.width > 0) return@postDelayed
+            val now = SystemClock.elapsedRealtime()
+            while (surfaceRebuilds.isNotEmpty() && now - surfaceRebuilds.first() > 60_000) surfaceRebuilds.removeFirst()
+            if (surfaceRebuilds.size >= 3) {
+                Log.w(TAG, "Video surface lost again; not rebuilding (3 tries this minute)")
+                return@postDelayed
+            }
+            surfaceRebuilds.addLast(now)
+            Log.w(TAG, "Video surface lost while a scene is on screen; rebuilding the video view")
+            surfaceGeneration++
+        }, 700)
+    }
+
+    /** Debug: drops the video surface, to test the rebuild above. */
+    fun debugLoseSurface() {
+        player?.clearVideoSurface()
+    }
+
     private fun releasePlayer() {
         player?.release()
         player = null
@@ -442,6 +479,8 @@ class AmbiencePlayback(private val app: AmbienceApp) {
                             statusText = null
                         }
                     }
+
+                    override fun onSurfaceSizeChanged(width: Int, height: Int) = onVideoSurface(this@apply, width, height)
                 })
                 // All volume handling is in AmbienceLeveler, before its limiter.
                 volume = 1f

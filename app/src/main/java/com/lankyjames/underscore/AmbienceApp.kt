@@ -78,6 +78,7 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
                     "history" -> logHistorySummary()
                     "holdok" -> holdOk()
                     "inspect" -> SpotifyNowPlaying.inspect()
+                    "losesurface" -> playback.debugLoseSurface()
                 }
             }
         }
