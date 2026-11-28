@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             AmbienceTheme {
                 val realState by viewModel.state.collectAsStateWithLifecycle()
-                // Debug demo mode (README screenshots): neutral names, town, Spotify track and covers.
+                // Debug demo mode (README screenshots): neutral names, town, and Spotify track and covers.
                 val state = Demo.state(realState)
                 val watching by viewModel.watching.collectAsStateWithLifecycle()
                 val banner by viewModel.banner.collectAsStateWithLifecycle()

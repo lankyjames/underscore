@@ -38,7 +38,7 @@ import androidx.tv.material3.Text
 private val SwatchShape = RoundedCornerShape(12.dp)
 
 /**
- * Theme picker: a swatch card per theme (its background, a panel, the accent and a line of
+ * Theme picker: a swatch card per theme (its background, a panel, the accent, and a line of
  * text, in its own colors). OK switches at once, so the dialog itself recolors and you can
  * try another; the chosen one is ticked. Holiday themes are in their own row.
  */

@@ -712,7 +712,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun signOut() = runFlow {
-        Log.i(TAG, "Signing out: clearing token, server choice and device key")
+        Log.i(TAG, "Signing out: clearing token, server choice, and device key")
         store.setAuthToken(null)
         store.setSelectedServerId(null)
         deviceKey.delete()

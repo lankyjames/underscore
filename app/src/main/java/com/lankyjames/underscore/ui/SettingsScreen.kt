@@ -181,7 +181,7 @@ fun SettingsScreen(
                 onClick = onToggleCaption,
                 enabled = spotifyAccess,
                 headlineContent = { Text("Spotify caption during playback") },
-                supportingContent = { Text("The track, artist and album art in the bottom-left corner of full-screen video.") },
+                supportingContent = { Text("The track, artist, and album art in the bottom-left corner of full-screen video.") },
                 trailingContent = { Switch(checked = captionOn && spotifyAccess, onCheckedChange = null) },
             )
 

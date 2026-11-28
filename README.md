@@ -27,7 +27,7 @@ Underscore plays your videos **without ever asking for audio focus**, so the fir
 - **Balanced automatically.** Each video is measured as it plays and levelled to music loudness, with a limiter so loud crackles never distort.
 - **A dashboard made for a TV.** Clock, weather, what's playing (scene and Spotify), your saved scenes, recent ambience, and your Plex libraries, all D-pad first.
 - **Scenes.** Save a video with its volume (and the Spotify playlist you had on) and bring it back in one press.
-- **Spotify, gently.** Track, artist and album art on the dashboard and in a corner caption, with play/pause/skip. No Spotify account linking.
+- **Spotify, gently.** Track, artist, and album art on the dashboard and in a corner caption, with play/pause/skip. No Spotify account linking.
 - **Sleep timer.** 15–90 minutes or "end of this track": the ambience fades out over a minute, Spotify pauses, the video stops, and the TV can sleep.
 - **Idle mode.** Leave the remote alone and the dashboard fades away to the scene with a small caption.
 - **Themes.** Four palettes, spring and summer, and seven holiday themes with faint, slowly drifting shapes, optionally switched on by season and around each holiday.
@@ -35,7 +35,7 @@ Underscore plays your videos **without ever asking for audio focus**, so the fir
 
 ## Screenshots
 
-> Screenshots are from a debug build's demo mode: the server name, account, weather town and Spotify track and covers are placeholders. The videos are from a real Plex library.
+> Screenshots are from a debug build's demo mode: the server name, account, weather town, and Spotify track and covers are placeholders. The videos are from a real Plex library.
 
 ### Dashboard
 
@@ -47,12 +47,12 @@ The app opens here every time. **Resume** has focus, so one press brings your la
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/dashboard-rows.jpg" alt="Scenes, Recent ambience and Recently on Spotify rows"></td>
+    <td width="50%"><img src="docs/screenshots/dashboard-rows.jpg" alt="Scenes, Recent ambience, and Recently on Spotify rows"></td>
     <td width="50%"><img src="docs/screenshots/scene-dialog.jpg" alt="Scene options dialog"></td>
   </tr>
   <tr>
-    <td>Further down: <strong>Scenes</strong>, <strong>Recent ambience</strong>, <strong>Recently on Spotify</strong> and your libraries.</td>
-    <td>Hold OK on a scene to play, rename or delete it, or to change its playlist.</td>
+    <td>Further down: <strong>Scenes</strong>, <strong>Recent ambience</strong>, <strong>Recently on Spotify</strong>, and your libraries.</td>
+    <td>Hold OK on a scene to play, rename, or delete it, or to change its playlist.</td>
   </tr>
 </table>
 
@@ -70,7 +70,7 @@ Full screen, the scene loops forever. The small caption in the corner shows what
     <td width="50%"><img src="docs/screenshots/help.jpg" alt="Controls help"></td>
   </tr>
   <tr>
-    <td>Press <strong>OK</strong> for the controls: ambience volume, the video controls, and a small row for info, sleep timer, save as scene, the Spotify caption and the dashboard.</td>
+    <td>Press <strong>OK</strong> for the controls: ambience volume, the video controls, and a small row for info, sleep timer, save as scene, the Spotify caption, and the dashboard.</td>
     <td>The <strong>info</strong> button explains every button and remote key.</td>
   </tr>
   <tr>
@@ -83,7 +83,7 @@ Full screen, the scene loops forever. The small caption in the corner shows what
   </tr>
 </table>
 
-### Library, settings and sign-in
+### Library, settings, and sign-in
 
 <table>
   <tr>
@@ -163,13 +163,13 @@ The shapes show on the startup screen too (Winter swaps the rising embers for sn
   </tr>
 </table>
 
-With **Season and holiday themes automatically** on (Settings → Look), Spring runs March 20 – June 20 and Summer June 21 – September 22; holidays take over on their own dates (MLK Day, Labor Day and Indigenous Peoples' Day weekends, July 2–5, October for Halloween, Thanksgiving week, December 1 – January 6).
+With **Season and holiday themes automatically** on (Settings → Look), Spring runs March 20 – June 20 and Summer June 21 – September 22; holidays take over on their own dates (MLK Day, Labor Day, and Indigenous Peoples' Day weekends, July 2–5, October for Halloween, Thanksgiving week, December 1 – January 6).
 
 ## Requirements
 
 - **An Android TV device**, Android 9 or newer. Built and tested on an **NVIDIA SHIELD** (Android 11); other Android TV / Google TV devices should work but haven't been tested.
 - **A Plex Media Server** with at least one video library, and a Plex account.
-- **Optional:** the **Spotify** Android TV app on the same device, for the now-playing card, caption, scene playlists and sleep timer pause. Any Spotify account works; no linking needed.
+- **Optional:** the **Spotify** Android TV app on the same device, for the now-playing card, caption, scene playlists, and sleep timer pause. Any Spotify account works; no linking needed.
 
 ## Build and install
 
@@ -224,7 +224,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | **Play / pause** | Controls **Spotify**, never the video. On purpose: Underscore has no media session of its own. |
 | **TV volume** | Both sounds together. |
 
-**Scenes** remember a video, its ambience volume and the Spotify playlist that was playing when you saved it. Playing a scene resumes that playlist if Spotify has it loaded. (Spotify doesn't let other apps switch playlists, so if a different one is loaded, a note tells you which to start.)
+**Scenes** remember a video, its ambience volume, and the Spotify playlist that was playing when you saved it. Playing a scene resumes that playlist if Spotify has it loaded. (Spotify doesn't let other apps switch playlists, so if a different one is loaded, a note tells you which to start.)
 
 **Settings** (top right of the dashboard): Plex server and library · weather town · Spotify access and the corner caption · theme and automatic season and holiday themes · idle mode delay (1–30 minutes, or off) · sign out.
 
@@ -234,7 +234,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - **Plex:** talks only to plex.tv (sign-in, finding your servers) and your own server. The sign-in token is encrypted with the Android Keystore and never logged.
 - **Weather:** the town you search for and the place you pick go to [Open-Meteo](https://open-meteo.com). Nothing is looked up from your IP address, and without a town no weather calls are made.
 - **Spotify:** read on the device from Spotify's own media session. To name the playlists you've played, their public share link goes to Spotify's public embed lookup (no account involved).
-- **Play history, scenes and settings** stay on the device and are excluded from backups.
+- **Play history, scenes, and settings** stay on the device and are excluded from backups.
 
 ## How it works
 
@@ -276,7 +276,7 @@ Underscore was built with [Claude Code](https://claude.com/claude-code), one pha
 adb logcat -v time Underscore:V AndroidRuntime:E '*:S'
 ```
 
-Logs show the stream choice, what Plex's transcoder does, audio levels, retries and errors; tokens are never logged. `./gradlew lintDebug` and `./gradlew testDebugUnitTest` run the checks.
+Logs show the stream choice, what Plex's transcoder does, audio levels, retries, and errors; tokens are never logged. `./gradlew lintDebug` and `./gradlew testDebugUnitTest` run the checks.
 
 Debug builds add a few developer extras: a **Test video** button, a 30-second sleep timer, and adb broadcasts for testing (`am broadcast -a com.lankyjames.underscore.debug.SPOTIFY --es cmd …`, e.g. `demo`, `theme`, `holdok`, `inspect`).
 </details>
@@ -292,4 +292,4 @@ Debug builds add a few developer extras: a **Test video** button, a 30-second sl
 
 [MIT](LICENSE) © 2026 Lanky James
 
-Underscore is an independent project, not affiliated with or endorsed by Plex, Spotify or NVIDIA. Plex, Spotify and SHIELD are trademarks of their respective owners.
+Underscore is an independent project, not affiliated with or endorsed by Plex, Spotify, or NVIDIA. Plex, Spotify, and SHIELD are trademarks of their respective owners.

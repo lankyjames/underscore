@@ -1,6 +1,6 @@
 # Underscore — design
 
-Visual direction for the app, written 2026-11-27. **Themes (2026-11-28):** Midnight Pine & Ember below is the default; Settings → Theme also offers Harbor Night, Plum & Rose, Charcoal & Moss, the season themes Spring (blossoms and petals) and Summer (fireflies over grass), and holiday themes (Martin Luther King Jr. Day, Independence Day, Labor Day, Indigenous Peoples' Day, Halloween, Thanksgiving, Winter Holidays), optionally switched on around each holiday. Holiday themes add faint, low-detail shapes behind the screens (never over video): a dawn, fireworks, waves and gulls, mountain ridges, pumpkins and bats, falling leaves, trees and snow. They're kept respectful and generic: no cultural or religious symbols, nothing stereotyped. Each theme fills the same roles with its own five base colors (the rest mixed by the same recipe), and each was contrast-checked (text on background at least 14:1, accent on background at least 6:1). The banner and launcher icon stay Midnight Pine. The default palette is **Midnight Pine & Ember**: deep pine greens, warm linen text and one ember accent, calm next to fire and nature footage. The code is in `app/src/main/java/com/lankyjames/underscore/ui/AmbienceTheme.kt`.
+Visual direction for the app, written 2026-11-27. **Themes (2026-11-28):** Midnight Pine & Ember below is the default; Settings → Theme also offers Harbor Night, Plum & Rose, Charcoal & Moss, the season themes Spring (blossoms and petals) and Summer (fireflies over grass), and holiday themes (Martin Luther King Jr. Day, Independence Day, Labor Day, Indigenous Peoples' Day, Halloween, Thanksgiving, Winter Holidays), optionally switched on around each holiday. Holiday themes add faint, low-detail shapes behind the screens (never over video): a dawn, fireworks, waves and gulls, mountain ridges, pumpkins and bats, falling leaves, and trees and snow. They're kept respectful and generic: no cultural or religious symbols, nothing stereotyped. Each theme fills the same roles with its own five base colors (the rest mixed by the same recipe), and each was contrast-checked (text on background at least 14:1, accent on background at least 6:1). The banner and launcher icon stay Midnight Pine. The default palette is **Midnight Pine & Ember**: deep pine greens, warm linen text, and one ember accent, calm next to fire and nature footage. The code is in `app/src/main/java/com/lankyjames/underscore/ui/AmbienceTheme.kt`.
 
 **Status:** applied to all existing screens on 2026-11-27 (see "Applying it" below). The launcher icon and banner move to the palette in the branding step.
 
@@ -42,7 +42,7 @@ Text on its container: OnEmber on Ember 7.0; Linen on EmberDeep 7.5; CoralPale o
 
 ## Rules
 
-1. **Card focus rings are Linen, never Ember.** The thumbnails are fireplaces, sunsets and candlelight, so an ember ring vanishes on exactly the videos used most. Keep the current 3 dp ring, 1.08× scale and 25% glow; only the color changes from white to Linen. Ember is for buttons, selected states and status text.
+1. **Card focus rings are Linen, never Ember.** The thumbnails are fireplaces, sunsets, and candlelight, so an ember ring vanishes on exactly the videos used most. Keep the current 3 dp ring, 1.08× scale and 25% glow; only the color changes from white to Linen. Ember is for buttons, selected states, and status text.
 2. **Over video, use a black scrim, not pine.** A pine-tinted gradient makes video look muddy. Panels floating over video use `AmbienceTokens.PanelOverVideo` (Surface at 94%).
 3. **One accent.** Ember replaces Plex gold and amber. Don't add a second accent hue for decoration; Sage and Coral are for status only.
 4. **No large gradients on backgrounds.** Subtle gradients across very dark colors band on many TVs.
@@ -81,7 +81,7 @@ After applying: check every screen on the Shield, especially focus on fire and s
 - **Wordmark:** "Underscore" in **Source Serif 4** (the heading face from "Type"), stored as vector outlines so no font ships in the app.
 - **TV banner** (`drawable/tv_banner.xml`): a vector at 160×90 dp, which is 320×180 px at xhdpi as the Android TV docs require ("Text must be included in the image"). It's flat Pine, with the motif on the left and the wordmark on the right, 16-unit side margins, and no border (the docs warn borders get cropped). Checked on the Shield: the TV launcher accepts a vector banner. It caches banners, so after changing one, force-stop `com.google.android.tvlauncher` to refresh it.
 - **Launcher icon** (`mipmap-anydpi/ic_launcher.xml`): adaptive, with a flat Pine background vector, the motif as the foreground inside the 66 dp safe zone, and a white monochrome layer. Android TV doesn't use themed icons, so the monochrome layer only matters on other devices.
-- **Sources:** `tools/branding/` holds the shape helpers, the wordmark path and an SVG preview.
+- **Sources:** `tools/branding/` holds the shape helpers, the wordmark path, and an SVG preview.
 
 ## Home screen (backlog item)
 
@@ -93,4 +93,4 @@ A start screen of horizontal rows, not a page of stat tiles; the app has almost 
 4. **Libraries.** Opens the existing grid.
 5. **Settings.** Spotify overlay on/off, default ambience volume, overlay timeout, sleep timer default, "Resume last video on launch", plus **Server** and **Sign out** (moved out of the grid's top bar, which then keeps only Libraries).
 
-Ideas that suit ambience use: a **sleep timer** (stop after 30, 60 or 90 minutes; reachable from the overlay too) and **resume on launch** for skipping the home screen.
+Ideas that suit ambience use: a **sleep timer** (stop after 30, 60, or 90 minutes; reachable from the overlay too) and **resume on launch** for skipping the home screen.

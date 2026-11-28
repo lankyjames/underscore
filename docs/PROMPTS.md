@@ -23,7 +23,7 @@ Do the following, checking whether each item is already done before doing it:
 1. Install java-25-openjdk-devel.
 2. Install the Android SDK command-line tools into ~/Android/Sdk/cmdline-tools/latest. Get the current Linux download link from developer.android.com rather than guessing it. A partial attempt may already exist; check before downloading.
 3. Write ~/.bashrc.d/android.sh so it sets JAVA_HOME only when javac exists (worked out from the javac path), plus ANDROID_HOME=~/Android/Sdk and PATH entries for cmdline-tools/latest/bin and platform-tools. Then source it.
-4. Accept the SDK licenses and install platform-tools. Confirm that java -version, sdkmanager --version and adb version all work.
+4. Accept the SDK licenses and install platform-tools. Confirm that java -version, sdkmanager --version, and adb version all work.
 5. Ask me for my Shield's IP, run adb connect, tell me to accept the debugging prompt on the TV, then confirm the Shield appears in adb devices.
 6. Update PROGRESS.md to mark setup done.
 
@@ -87,14 +87,14 @@ Playback works with Spotify mixing. Add the playback overlay from CLAUDE.md: OK/
 ## Phase 5 — Theme and app branding (done)
 
 ```
-Read DESIGN.md and apply AmbienceTheme.kt using its "Applying it" table, and check every existing screen on the Shield. Then design the TV home-screen banner (320x180 px at xhdpi, set with android:banner, the app name on it) and an adaptive launcher icon (foreground, background and monochrome layers), using the same palette and the DESIGN.md typeface for the wordmark, with a simple motif that reads at couch distance. Use vector drawables where possible and check the current Android TV docs for the banner requirements. Install, and tell me where to look on the Shield.
+Read DESIGN.md and apply AmbienceTheme.kt using its "Applying it" table, and check every existing screen on the Shield. Then design the TV home-screen banner (320x180 px at xhdpi, set with android:banner, the app name on it) and an adaptive launcher icon (foreground, background, and monochrome layers), using the same palette and the DESIGN.md typeface for the wordmark, with a simple motif that reads at couch distance. Use vector drawables where possible and check the current Android TV docs for the banner requirements. Install, and tell me where to look on the Shield.
 ```
 
 ---
 
 ## Phase 6 — Local play history
 
-The data the dashboard's Recent row, stats and suggestions are built on. Nothing visible yet.
+The data the dashboard's Recent row, stats, and suggestions are built on. Nothing visible yet.
 
 ```
 Read CLAUDE.md (Dashboard). Add on-device play history: one record per playback session (Plex ratingKey, server and library, title, thumb path, start time, seconds actually played, ambience volume, and whether Spotify was playing). Count only time the video was really playing (not paused or buffering), and save progress periodically so a long session survives the app being killed. Pick the storage (Room, or something lighter if that's enough), check that it works with our Gradle/AGP/Kotlin pins (PROGRESS.md), and keep it local: no backups, no uploads. Add queries for: recent distinct scenes, ambience hours this week, most-used scene, and usage by time of day. Log a summary at startup so I can check it on the Shield, and show me after a few test plays.
@@ -105,7 +105,7 @@ Read CLAUDE.md (Dashboard). Add on-device play history: one record per playback 
 ## Phase 7 — Dashboard layout and navigation
 
 ```
-Read CLAUDE.md (Dashboard) and DESIGN.md. Make the dashboard the screen the app opens to every time: the header (clock, date, weather from Open-Meteo with no API key, sleep timer button as a placeholder), a Now Playing hero (current or last scene with Resume; Spotify comes in the next phase), a Recent ambience row from play history, a Libraries entry that opens the existing grid, and a Settings screen (server, sign out, weather location via Open-Meteo's geocoding search, Spotify access status). Don't use IP geolocation. When a scene is playing it should keep playing full-screen behind a dimmed dashboard, so plan how the player outlives PlayerActivity (one shared player, still with no audio focus, PCM only and no MediaSession) and explain the approach before building it. Back from playback returns to wherever playback started. D-pad focus must start on Resume and never get lost. Build, install, and give me a checklist.
+Read CLAUDE.md (Dashboard) and DESIGN.md. Make the dashboard the screen the app opens to every time: the header (clock, date, weather from Open-Meteo with no API key, sleep timer button as a placeholder), a Now Playing hero (current or last scene with Resume; Spotify comes in the next phase), a Recent ambience row from play history, a Libraries entry that opens the existing grid, and a Settings screen (server, sign out, weather location via Open-Meteo's geocoding search, Spotify access status). Don't use IP geolocation. When a scene is playing it should keep playing full-screen behind a dimmed dashboard, so plan how the player outlives PlayerActivity (one shared player, still with no audio focus, PCM only, and no MediaSession) and explain the approach before building it. Back from playback returns to wherever playback started. D-pad focus must start on Resume and never get lost. Build, install, and give me a checklist.
 ```
 
 ---
@@ -113,7 +113,7 @@ Read CLAUDE.md (Dashboard) and DESIGN.md. Make the dashboard the screen the app 
 ## Phase 8 — Spotify "Level 1": Now Playing card and overlay
 
 ```
-The spike showed we can read and control Spotify's media session (PROGRESS.md). Build it out: the Now Playing hero shows Spotify's album art, title and artist with play/pause/skip buttons next to the scene; the playback overlay gets the bottom-left Spotify caption from the backlog, switchable in Settings. Handle the states: access not granted (show the adb command in Settings), Spotify not running, paused, and track changes. Remember that this only controls Spotify's session: we still create no MediaSession of our own, and the remote's play/pause must keep going to Spotify. Build, install, and give me a checklist that includes running Spotify from my phone.
+The spike showed we can read and control Spotify's media session (PROGRESS.md). Build it out: the Now Playing hero shows Spotify's album art, title, and artist with play/pause/skip buttons next to the scene; the playback overlay gets the bottom-left Spotify caption from the backlog, switchable in Settings. Handle the states: access not granted (show the adb command in Settings), Spotify not running, paused, and track changes. Remember that this only controls Spotify's session: we still create no MediaSession of our own, and the remote's play/pause must keep going to Spotify. Build, install, and give me a checklist that includes running Spotify from my phone.
 ```
 
 ---
