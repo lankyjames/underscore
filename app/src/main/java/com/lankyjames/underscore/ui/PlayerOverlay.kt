@@ -88,6 +88,7 @@ fun PlaybackOverlay(
     /** "Sleep timer: 23 min" when one is running, for the hint line. */
     sleepLabel: String?,
     onSleepTimer: () -> Unit,
+    onInfo: () -> Unit,
     onVolumeStep: (Int) -> Unit,
     onTogglePause: () -> Unit,
     onSeekBy: (Long) -> Unit,
@@ -134,9 +135,13 @@ fun PlaybackOverlay(
         )
         Spacer(Modifier.height(16.dp))
         Spacer(Modifier.height(6.dp))
-        // Transport controls centered; sleep timer, Save as scene, the caption switch and "Dashboard" set apart on the right.
+        // Info at the left end; transport controls centered; sleep timer, Save as scene, the caption switch and "Dashboard" on the right.
         Box(Modifier.fillMaxWidth()) {
             val track = { name: String -> Modifier.onFocusChanged { if (it.isFocused) focusedName = name } }
+            // Help on its own at the left end, balancing the group on the right.
+            SymbolButton(onClick = onInfo, modifier = Modifier.align(Alignment.CenterStart).then(track("Controls and features"))) { tint ->
+                Icon(PlayerIcons.Info, contentDescription = "Controls and features", tint = tint, modifier = Modifier.size(24.dp))
+            }
             Row(
                 modifier = Modifier.align(Alignment.Center),
                 horizontalArrangement = Arrangement.spacedBy(28.dp),
@@ -255,7 +260,7 @@ private fun SymbolButton(
 
 /** Circular arrow with "30" inside: back (as drawn) or forward (mirrored arrow). */
 @Composable
-private fun SeekGlyph(forward: Boolean, tint: Color) {
+internal fun SeekGlyph(forward: Boolean, tint: Color) {
     Box(contentAlignment = Alignment.Center) {
         Icon(
             PlayerIcons.Replay,

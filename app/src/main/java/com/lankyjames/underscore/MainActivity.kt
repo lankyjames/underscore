@@ -157,6 +157,7 @@ class MainActivity : ComponentActivity() {
                             sleepLabel = sleepLabel,
                             sleepFading = sleepTimer.fading,
                             onSleepTimer = { sleepDialog = true },
+                            idleMinutes = uiPrefs.idleMinutes,
                         )
                     } else {
                         val overVideo = active && state is UiState.Home

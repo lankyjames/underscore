@@ -22,6 +22,12 @@ object PlayerIcons {
         "M17,11v6.97l-5,-2.14l-5,2.14V5h6V3H7C5.9,3 5,3.9 5,5v16l7,-3l7,3V11H17zM21,7h-2v2h-2V7h-2V5h2V3h2v2h2V7z",
     )
 
+    /** Material "Info" (outlined), for the overlay's controls help. */
+    val Info = icon(
+        "Info",
+        "M11,7h2v2h-2zM11,11h2v6h-2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8z",
+    )
+
     /** Material "Bedtime" (a crescent moon), for the sleep timer. */
     val Sleep = icon(
         "Sleep",

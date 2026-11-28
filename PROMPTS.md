@@ -164,7 +164,8 @@ Give me a recommendation and wait for my go-ahead before implementing. If I appr
 
 ## Backlog (ideas, not yet phases)
 
-- **Info button in the playback overlay:** when a video is playing and OK opens the overlay, an Info icon you can press that shows the controls and features (what each button and remote key does: volume, video controls, Save as scene, sleep timer, Spotify caption, play/pause going to Spotify, idle mode).
+- **A prettier startup screen:** instead of the plain loading screen, something chill and cozy (a gentle animation or scene) while the app signs in and connects. Keep the status messages, but smaller, at the bottom, and snarky.
+- **Info button in the playback overlay** (built 2026-11-28): when a video is playing and OK opens the overlay, an Info icon you can press that shows the controls and features (what each button and remote key does: volume, video controls, Save as scene, sleep timer, Spotify caption, play/pause going to Spotify, idle mode).
 
 ---
 

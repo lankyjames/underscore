@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
@@ -137,7 +138,8 @@ fun SceneDialog(
 fun TvDialog(onDismiss: () -> Unit, width: Dp = 600.dp, content: @Composable ColumnScope.() -> Unit) {
     val userActivity = LocalUserActivity.current
     var freshPress by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = onDismiss) {
+    // Own width, not the platform's dialog width (which caps it at about half the screen).
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier
                 .onPreviewKeyEvent {

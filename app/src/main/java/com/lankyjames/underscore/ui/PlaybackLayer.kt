@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,7 +30,15 @@ fun PlaybackLayer(
     sleepLabel: String?,
     sleepFading: Boolean,
     onSleepTimer: () -> Unit,
+    idleMinutes: Int,
 ) {
+    var showHelp by remember { mutableStateOf(false) }
+    if (showHelp) {
+        ControlsHelp(idleMinutes = idleMinutes, onDismiss = {
+            showHelp = false
+            playback.overlayVisible = true // back to the controls, not bare video
+        })
+    }
     val error = playback.error
     BackHandler(enabled = error == null && !playback.overlayVisible) { onLeaveFullScreen() }
     BackHandler(enabled = error == null && playback.overlayVisible) { playback.overlayVisible = false }
@@ -75,6 +87,7 @@ fun PlaybackLayer(
                 onSaveScene = if (request.scene != null) onSaveScene else null,
                 sleepLabel = sleepLabel,
                 onSleepTimer = onSleepTimer,
+                onInfo = { showHelp = true },
                 onVolumeStep = { playback.setVolume(playback.volumePercent + it) },
                 onTogglePause = playback::togglePause,
                 onSeekBy = playback::seekBy,

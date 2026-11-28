@@ -38,7 +38,7 @@ fun SleepTimerDialog(timer: SleepTimer, spotifyTrack: Boolean, onDismiss: () -> 
         onDismiss()
     }
 
-    TvDialog(onDismiss = onDismiss, width = 760.dp) {
+    TvDialog(onDismiss = onDismiss, width = 640.dp) {
         Text("Sleep timer", style = MaterialTheme.typography.headlineSmall, color = AmbiencePalette.Linen)
         Text(
             timer.label()?.let { "Running: $it. Pick another time to replace it." }

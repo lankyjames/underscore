@@ -44,7 +44,7 @@ The Plex app can't do this: it takes Android's audio focus and pauses whenever S
 | Button | What it does |
 |---|---|
 | Up / Down | Ambience volume, 5% steps, 0–150%. Each video is automatically leveled to the loudness Spotify uses for music, so **100% ≈ music loudness**. Above 100% adds up to +6 dB, with a limiter so crackles never distort. Saved between sessions. |
-| OK / center | Shows the overlay: progress, volume slider (Left/Right), and video controls: back 30 s, pause/play, forward 30 s, next video, **sleep timer** (moon), **Save as scene** (bookmark), the Spotify caption switch (music note), dashboard. It hides after 6 seconds without a button press. |
+| OK / center | Shows the overlay: progress, volume slider (Left/Right), an **Info** button (left end; explains every control), and video controls: back 30 s, pause/play, forward 30 s, next video, **sleep timer** (moon), **Save as scene** (bookmark), the Spotify caption switch (music note), dashboard. It hides after 6 seconds without a button press. |
 | Back | Hides the overlay, or leaves full screen. The scene keeps playing behind the screen you started it from (dashboard or grid). |
 | Play / pause | Controls **Spotify**, not the video. That's deliberate: the app has no media session. |
 | TV volume keys | Change the TV's volume, so both sounds change. |
