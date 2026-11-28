@@ -43,9 +43,9 @@ The screen the app opens to every time. Horizontal rows on the Pine background, 
 
 - **Header:** clock and date; current weather from **Open-Meteo** (no API key; location chosen once in Settings via Open-Meteo's geocoding search, never from IP lookups); a **sleep timer** button.
 - **Now Playing hero card:** the Spotify track (album art, title, artist, play/pause/skip, from Spotify "Level 1" below) next to the current or last ambience video (thumbnail, title, Resume). Focused on launch, so one OK press resumes the scene.
-- **Scenes row:** saved presets of a video plus its ambience volume. Later, a Spotify playlist too (needs Level 2).
+- **Scenes row:** saved presets of a video plus its ambience volume, and the Spotify playlist that was playing when saved (Level 1.5).
 - **Recent ambience row:** from local play history (on-device only, never uploaded).
-- **Spotify row:** placeholder for Level 2 (recently played, playlists). Hidden or a short "coming later" card until then.
+- **Spotify row:** "Recently on Spotify": playlists and albums seen playing on the Shield (Level 1.5), OK plays one.
 - **Stats strip:** ambience hours this week, most-used scene, a time-of-day suggestion (e.g. evening → fireplace, based on history), and whether the Plex server is reachable.
 - **Idle mode:** after a few minutes without input, the dashboard fades away to the playing video with a small now-playing caption (scene and Spotify track). Any key brings the dashboard back. If nothing is playing, the dashboard dims instead.
 - **Sleep timer:** 15/30/60/90 minutes or "end of track". When it ends, it fades our ambience volume to silence over about a minute, then pauses Spotify (through Level 1's media controller) and stops the video. Reachable from the header and the playback overlay.
@@ -53,7 +53,8 @@ The screen the app opens to every time. Horizontal rows on the Pine background, 
 ### Spotify integration levels
 
 - **Level 1 (on-device, no Spotify account linking):** a `NotificationListenerService` plus `MediaSessionManager.getActiveSessions()` reads the Spotify TV app's media session (track, artist, album art, playback state) and sends play/pause/skip through its `MediaController`. This only *reads and controls Spotify's* session; this app still never creates its own MediaSession and never takes audio focus (requirements 1 and 4). Needs notification-listener access granted once.
-- **Level 2 (Spotify Web API, later phase):** recently played, playlists, and starting a playlist on the Shield. See PROMPTS.md.
+- **Level 1.5 (on-device, no Web API, built):** Spotify's media session also reports the playing context (`com.spotify.music.extra.CONTEXT_URI`, e.g. `spotify:playlist:…`) and supports "play from URI". Scenes store the context playing when saved and start it with `playFromUri`; the Spotify row lists contexts seen playing, named via Spotify's public oEmbed endpoint (no account). Needs the Spotify TV app running on the Shield.
+- **Level 2 (Spotify Web API): shelved.** Checked 2026-11-28: the endpoints still work in Development Mode, but sign-in needs an HTTPS hop (Spotify allows only HTTPS or loopback redirects, and no device flow for third parties), and Spotify's Developer Policy (III.6) forbids synchronizing sound recordings with video, which a video + playlist scene resembles. Revisit only for browsing all playlists from the TV. See PROGRESS.md.
 
 ## Development environment
 
@@ -68,7 +69,7 @@ The screen the app opens to every time. Horizontal rows on the Pine background, 
 
 ## Out of scope for now
 
-- Starting Spotify playlists from inside the app (Spotify Level 2, Web API). This is a later phase that starts with a check of Spotify's current Development Mode rules (see PROMPTS.md). Until then I start music myself in the Spotify TV app or from my phone via Spotify Connect; Level 1 only shows and controls what's already playing.
+- Spotify's Web API (Level 2): shelved for the reasons above. Playlists start through Spotify's own media session (Level 1.5) instead.
 - Phone/tablet layouts, Play Store publishing, multiple users.
 
 ## Working agreements

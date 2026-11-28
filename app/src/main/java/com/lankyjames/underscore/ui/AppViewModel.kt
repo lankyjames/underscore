@@ -27,6 +27,8 @@ import com.lankyjames.underscore.playback.PlaybackAttempt
 import com.lankyjames.underscore.playback.PrepareResult
 import com.lankyjames.underscore.history.SceneUsage
 import com.lankyjames.underscore.history.SavedScene
+import com.lankyjames.underscore.history.SpotifyContext
+import com.lankyjames.underscore.spotify.SpotifyNowPlaying
 import com.lankyjames.underscore.history.Daypart
 import com.lankyjames.underscore.playback.VolumeCurve
 import com.lankyjames.underscore.weather.OpenMeteo
@@ -204,6 +206,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Saved scenes on the current server, in the order they were saved. */
     val scenes: StateFlow<List<SavedScene>> = _scenes.asStateFlow()
 
+    private val _spotifyRecent = MutableStateFlow<List<SpotifyContext>>(emptyList())
+
+    /** Spotify playlists/albums seen playing on the Shield, newest first ("Level 1.5"). */
+    val spotifyRecent: StateFlow<List<SpotifyContext>> = _spotifyRecent.asStateFlow()
+
+    private val spotifyLibrary = (app as AmbienceApp).spotifyLibrary
+
     private val _stats = MutableStateFlow<DashboardStats?>(null)
 
     /** The dashboard's stats line (week total, most played, time-of-day suggestion). */
@@ -233,6 +242,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         runFlow { startup() }
         viewModelScope.launch { playback.problems.collect { handlePlayerExit(it) } }
         viewModelScope.launch { playback.historyChanged.collect { refreshRecent() } }
+        viewModelScope.launch { spotifyLibrary.changed.collect { refreshSpotifyRecent() } }
         // The sleep timer stopped the video: back to the dashboard (the Shield can now sleep).
         viewModelScope.launch { (app as AmbienceApp).sleepTimer.finished.collect { _watching.value = false } }
     }
@@ -351,6 +361,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun playSavedScene(scene: SavedScene) {
         val server = pms ?: return
         val video = scene.video
+        startSceneSpotify(scene)
         if (playback.request?.scene?.let { it.serverId == video.serverId && it.ratingKey == video.ratingKey } == true) {
             playback.setVolume(scene.volumePercent)
             watch()
@@ -362,6 +373,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val item = PlexMetadata(ratingKey = video.ratingKey, title = video.title, thumb = video.thumb)
         val items = library?.takeIf { it.section.key == section.key && it.items.isNotEmpty() }?.items ?: listOf(item)
         startPlaying(server, section, items, item, volumePercent = scene.volumePercent)
+    }
+
+    /**
+     * A scene's playlist: start it on the Shield's Spotify, unless it's already playing. If
+     * Spotify isn't running here, say so (the video still starts).
+     */
+    private fun startSceneSpotify(scene: SavedScene) {
+        val uri = scene.spotifyUri ?: return
+        val now = SpotifyNowPlaying.state.value
+        if (now?.contextUri == uri && now.isPlaying) return
+        if (!SpotifyNowPlaying.playUri(uri)) showBanner("To hear ${scene.spotifyName ?: "this scene's playlist"}, open Spotify on the Shield first.")
+    }
+
+    /** Dashboard "Recently on Spotify": play that playlist/album on the Shield's Spotify. */
+    fun playSpotifyContext(context: SpotifyContext) {
+        if (!SpotifyNowPlaying.playUri(context.uri)) showBanner("Open Spotify on the Shield first, then try again.")
+    }
+
+    /** Scene options: give a scene the playlist playing now, or ([useCurrent] false) none. */
+    fun setSceneSpotify(scene: SavedScene, useCurrent: Boolean) {
+        viewModelScope.launch {
+            val context = if (useCurrent) currentSpotifyContext() ?: return@launch showBanner("Spotify isn't playing a playlist right now.") else null
+            runCatching { history.setSceneSpotify(scene.id, context) }
+            Log.i(TAG, "Scenes: '${scene.name}' playlist ${context?.uri ?: "removed"}")
+            showBanner(context?.let { "${scene.name} now plays ${it.name ?: "this playlist"}." } ?: "${scene.name} no longer starts a playlist.")
+            refreshScenes()
+        }
+    }
+
+    /** What Spotify is playing from right now (with name and cover), if it has a context. */
+    private suspend fun currentSpotifyContext(): SpotifyContext? {
+        val np = SpotifyNowPlaying.state.value?.takeIf { SpotifyNowPlaying.access.value && it.hasTrack } ?: return null
+        val uri = np.contextUri ?: return null
+        return runCatching { spotifyLibrary.info(uri) }.getOrNull()
     }
 
     /** Playback overlay "Save as scene": the playing video at the current volume. */
@@ -403,19 +448,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Saves [video] at [volume] unless that exact pair is saved already; returns what to tell the user. */
+    /**
+     * Saves [video] at [volume], with the Spotify playlist playing now (if any), unless that
+     * exact combination is saved already; returns what to tell the user.
+     */
     private suspend fun saveScene(video: SceneRef, volume: Int): String {
         val existing = runCatching { history.savedScenes(video.serverId) }.getOrDefault(emptyList())
-        existing.firstOrNull { it.video.ratingKey == video.ratingKey && it.volumePercent == volume }?.let {
+        val spotify = currentSpotifyContext()
+        existing.firstOrNull { it.video.ratingKey == video.ratingKey && it.volumePercent == volume && it.spotifyUri == spotify?.uri }?.let {
             return "Already saved as ${it.name}."
         }
         val taken = existing.map { it.name }.toSet()
         val name = generateSequence(2) { it + 1 }.map { "${video.title} $it" }
             .let { numbered -> if (video.title !in taken) video.title else numbered.first { it !in taken } }
         return try {
-            history.addScene(name, video, volume)
-            Log.i(TAG, "Scenes: saved '$name' (${video.ratingKey}) at $volume%")
+            history.addScene(name, video, volume, spotify)
+            Log.i(TAG, "Scenes: saved '$name' (${video.ratingKey}) at $volume%${spotify?.let { " with ${it.uri}" } ?: ""}")
             refreshScenes()
-            "Saved scene: $name at ${VolumeCurve.label(volume)}"
+            "Saved scene: $name at ${VolumeCurve.label(volume)}" + (spotify?.let { " with ${it.name ?: "the Spotify playlist"}" } ?: "")
         } catch (e: Exception) {
             Log.w(TAG, "Scenes: save failed (${e.javaClass.simpleName})")
             "Couldn't save the scene."
@@ -1008,7 +1058,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _recent.value = runCatching { history.recentScenes(12) }.getOrDefault(emptyList()).filter { it.scene.serverId == serverId }
             refreshScenes()
             refreshStats()
+            refreshSpotifyRecent()
         }
+    }
+
+    private suspend fun refreshSpotifyRecent() {
+        _spotifyRecent.value = runCatching { history.recentSpotifyContexts(12) }.getOrDefault(emptyList())
     }
 
     private suspend fun refreshStats() {

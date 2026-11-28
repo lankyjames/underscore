@@ -58,6 +58,10 @@ fun SceneDialog(
     onPlay: () -> Unit,
     onRename: (String) -> Unit,
     onDelete: () -> Unit,
+    /** What Spotify is playing from now, to offer "Use what's playing". */
+    currentSpotify: String?,
+    onUseCurrentSpotify: () -> Unit,
+    onRemoveSpotify: () -> Unit,
 ) {
     var mode by remember { mutableStateOf(SceneDialogMode.MENU) }
     var name by remember { mutableStateOf(scene.name) }
@@ -84,6 +88,7 @@ fun SceneDialog(
             listOfNotNull(
                 scene.video.title.takeIf { it != scene.name },
                 "Ambience volume ${VolumeCurve.label(scene.volumePercent)}",
+                scene.spotifyUri?.let { "Spotify: ${scene.spotifyName ?: "a playlist"}" },
             ).joinToString("  ·  "),
             style = MaterialTheme.typography.bodyMedium,
             color = AmbienceTokens.TextSecondary,
@@ -92,11 +97,26 @@ fun SceneDialog(
         )
         Spacer(Modifier.height(24.dp))
         when (mode) {
-            SceneDialogMode.MENU -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { onPlay(); onDismiss() }, modifier = Modifier.focusRequester(first)) { Text("Play") }
-                OutlinedButton(onClick = { mode = SceneDialogMode.RENAME }) { Text("Rename") }
-                OutlinedButton(onClick = { mode = SceneDialogMode.DELETE }) { Text("Delete") }
-                OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+            SceneDialogMode.MENU -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(onClick = { onPlay(); onDismiss() }, modifier = Modifier.focusRequester(first)) { Text("Play") }
+                    OutlinedButton(onClick = { mode = SceneDialogMode.RENAME }) { Text("Rename") }
+                    OutlinedButton(onClick = { mode = SceneDialogMode.DELETE }) { Text("Delete") }
+                    OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+                }
+                // The scene's Spotify playlist: take the one playing now, or drop it.
+                val canUseCurrent = currentSpotify != null && currentSpotify != scene.spotifyUri
+                if (canUseCurrent || scene.spotifyUri != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (canUseCurrent) {
+                            OutlinedButton(onClick = { onUseCurrentSpotify(); onDismiss() }) {
+                                Text(if (scene.spotifyUri == null) "Add the Spotify playlist playing now" else "Use the Spotify playlist playing now")
+                            }
+                        }
+                        if (scene.spotifyUri != null) OutlinedButton(onClick = { onRemoveSpotify(); onDismiss() }) { Text("No playlist") }
+                    }
+                }
             }
             SceneDialogMode.RENAME -> {
                 TvTextBox(

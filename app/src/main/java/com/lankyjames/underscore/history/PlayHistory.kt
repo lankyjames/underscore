@@ -26,7 +26,8 @@ data class SceneRef(
 
 /**
  * A saved scene: a video plus the ambience volume it plays at, under a name the user can
- * change. [spotifyUri] is reserved for a playlist once Spotify Level 2 exists.
+ * change, and optionally the Spotify playlist that was playing ("Level 1.5": started through
+ * Spotify's own media session, no Web API).
  */
 data class SavedScene(
     val id: Long,
@@ -34,8 +35,21 @@ data class SavedScene(
     val video: SceneRef,
     val volumePercent: Int,
     val createdAt: Long,
+    /** The Spotify playlist/album/artist playing when it was saved, started with the scene. */
     val spotifyUri: String? = null,
+    val spotifyName: String? = null,
+    val spotifyImage: String? = null,
 )
+
+/** A Spotify playlist, album or artist seen playing on the Shield (via Level 1). */
+data class SpotifyContext(val uri: String, val name: String?, val image: String?, val lastPlayedAt: Long) {
+    /** "Playlist", "Album", "Artist", … from the URI. */
+    val kind: String
+        get() = when {
+            uri.endsWith(":collection") -> "Liked Songs"
+            else -> uri.split(':').getOrNull(1)?.replaceFirstChar { it.uppercase() } ?: "Spotify"
+        }
+}
 
 /** One scene's total over some period. */
 data class SceneUsage(val scene: SceneRef, val seconds: Long, val lastPlayedAt: Long)
@@ -126,7 +140,7 @@ class PlayHistory(context: Context) {
     /** Saved scenes on [serverId], in the order they were saved. */
     suspend fun savedScenes(serverId: String): List<SavedScene> = io {
         helper.readableDatabase.rawQuery(
-            "SELECT server_id, library_key, rating_key, title, thumb, id, name, volume_percent, created_at, spotify_uri " +
+            "SELECT server_id, library_key, rating_key, title, thumb, id, name, volume_percent, created_at, spotify_uri, spotify_name, spotify_image " +
                 "FROM $SCENES WHERE server_id = ? ORDER BY created_at, id",
             arrayOf(serverId),
         ).use { c ->
@@ -138,12 +152,20 @@ class PlayHistory(context: Context) {
                     volumePercent = it.getInt(7),
                     createdAt = it.getLong(8),
                     spotifyUri = it.getString(9),
+                    spotifyName = it.getString(10),
+                    spotifyImage = it.getString(11),
                 )
             }.toList()
         }
     }
 
-    suspend fun addScene(name: String, video: SceneRef, volumePercent: Int, now: Long = System.currentTimeMillis()): Long = io {
+    suspend fun addScene(
+        name: String,
+        video: SceneRef,
+        volumePercent: Int,
+        spotify: SpotifyContext? = null,
+        now: Long = System.currentTimeMillis(),
+    ): Long = io {
         helper.writableDatabase.insertOrThrow(
             SCENES,
             null,
@@ -156,8 +178,69 @@ class PlayHistory(context: Context) {
                 put("thumb", video.thumb)
                 put("volume_percent", volumePercent)
                 put("created_at", now)
+                put("spotify_uri", spotify?.uri)
+                put("spotify_name", spotify?.name)
+                put("spotify_image", spotify?.image)
             },
         )
+    }
+
+    /** Sets or clears ([spotify] null) a scene's playlist. */
+    suspend fun setSceneSpotify(id: Long, spotify: SpotifyContext?) = io {
+        helper.writableDatabase.update(
+            SCENES,
+            ContentValues().apply {
+                put("spotify_uri", spotify?.uri)
+                put("spotify_name", spotify?.name)
+                put("spotify_image", spotify?.image)
+            },
+            "id = ?",
+            arrayOf(id.toString()),
+        )
+    }
+
+    // ---- Spotify contexts seen playing ----------------------------------------------------------
+
+    /** Notes that [uri] is playing now (keeps any name/cover already looked up). */
+    suspend fun recordSpotifyContext(uri: String, now: Long = System.currentTimeMillis()) = io {
+        // Update, else insert: UPSERT needs SQLite 3.24, newer than Android 9's.
+        val db = helper.writableDatabase
+        db.execSQL("UPDATE $CONTEXTS SET last_played_at = ?, plays = plays + 1 WHERE uri = ?", arrayOf<Any>(now, uri))
+        db.insertWithOnConflict(
+            CONTEXTS,
+            null,
+            ContentValues().apply {
+                put("uri", uri)
+                put("last_played_at", now)
+                put("plays", 1)
+            },
+            SQLiteDatabase.CONFLICT_IGNORE,
+        )
+    }
+
+    suspend fun setSpotifyContextInfo(uri: String, name: String?, image: String?) = io {
+        helper.writableDatabase.update(
+            CONTEXTS,
+            ContentValues().apply {
+                put("name", name)
+                put("image", image)
+            },
+            "uri = ?",
+            arrayOf(uri),
+        )
+    }
+
+    suspend fun spotifyContext(uri: String): SpotifyContext? = io {
+        helper.readableDatabase.rawQuery("SELECT uri, name, image, last_played_at FROM $CONTEXTS WHERE uri = ?", arrayOf(uri))
+            .use { c -> if (c.moveToFirst()) SpotifyContext(c.getString(0), c.getString(1), c.getString(2), c.getLong(3)) else null }
+    }
+
+    /** Most recently played Spotify contexts, newest first. */
+    suspend fun recentSpotifyContexts(limit: Int = 12): List<SpotifyContext> = io {
+        helper.readableDatabase.rawQuery(
+            "SELECT uri, name, image, last_played_at FROM $CONTEXTS ORDER BY last_played_at DESC LIMIT ?",
+            arrayOf(limit.toString()),
+        ).use { c -> generateSequence { if (c.moveToNext()) c else null }.map { SpotifyContext(it.getString(0), it.getString(1), it.getString(2), it.getLong(3)) }.toList() }
     }
 
     suspend fun renameScene(id: Long, name: String) = io {
@@ -248,14 +331,33 @@ class PlayHistory(context: Context) {
 
     private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, "play_history.db", null, 2) {
+    private class Helper(context: Context) : SQLiteOpenHelper(context, "play_history.db", null, 3) {
         override fun onCreate(db: SQLiteDatabase) {
             createSessions(db)
             createScenes(db)
+            addSpotify(db)
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
             if (oldVersion < 2) createScenes(db)
+            if (oldVersion < 3) addSpotify(db)
+        }
+
+        /** Version 3: a scene's playlist name/cover, and the Spotify contexts seen playing. */
+        private fun addSpotify(db: SQLiteDatabase) {
+            db.execSQL("ALTER TABLE $SCENES ADD COLUMN spotify_name TEXT")
+            db.execSQL("ALTER TABLE $SCENES ADD COLUMN spotify_image TEXT")
+            db.execSQL(
+                """
+                CREATE TABLE $CONTEXTS (
+                    uri TEXT PRIMARY KEY,
+                    name TEXT,
+                    image TEXT,
+                    last_played_at INTEGER NOT NULL,
+                    plays INTEGER NOT NULL DEFAULT 0
+                )
+                """.trimIndent(),
+            )
         }
 
         /** Version 2: saved scenes, in the same on-device database as the history. */
@@ -304,5 +406,6 @@ class PlayHistory(context: Context) {
     private companion object {
         const val TABLE = "play_session"
         const val SCENES = "saved_scene"
+        const val CONTEXTS = "spotify_context"
     }
 }

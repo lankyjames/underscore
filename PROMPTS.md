@@ -148,6 +148,8 @@ Add the sleep timer from CLAUDE.md: 15/30/60/90 minutes or end of the current Sp
 
 ## Later phase — Spotify "Level 2": recently played, playlists, start a playlist (Web API)
 
+**Outcome (2026-11-28): shelved in favour of "Level 1.5"** (see PROGRESS.md). The rules check found the endpoints available, but TV sign-in needs an HTTPS relay and the Developer Policy's no-sync-with-video rule (III.6) is a poor fit for video + playlist scenes. Level 1.5 starts playlists through Spotify's media session ("play from URI") with no Web API.
+
 This replaces the old Phase 5. Level 1 (reading and controlling what's already playing through Spotify's media session) is part of the dashboard phases. Level 2 needs the Spotify Web API and an app registered with Spotify, so it starts with a rules check.
 
 Spotify's **Development Mode rules as of February 2026** apply: the account must have **Premium**, an app gets **one Client ID**, and Development Mode allows **at most five users**. That's fine for one household, but the endpoints themselves may be restricted too.
@@ -164,6 +166,7 @@ Give me a recommendation and wait for my go-ahead before implementing. If I appr
 
 ## Backlog (ideas, not yet phases)
 
+- **Theme picker:** choose between colour palettes (Midnight Pine & Ember plus others), and seasonal/holiday themes (e.g. a winter or Halloween look), in Settings.
 - **A prettier startup screen** (built 2026-11-28): instead of the plain loading screen, something chill and cozy (a gentle animation or scene) while the app signs in and connects. Keep the status messages, but smaller, at the bottom, and snarky.
 - **Info button in the playback overlay** (built 2026-11-28): when a video is playing and OK opens the overlay, an Info icon you can press that shows the controls and features (what each button and remote key does: volume, video controls, Save as scene, sleep timer, Spotify caption, play/pause going to Spotify, idle mode).
 

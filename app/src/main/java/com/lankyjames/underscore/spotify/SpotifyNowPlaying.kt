@@ -14,6 +14,7 @@ import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.net.toUri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +34,8 @@ data class NowPlaying(
     val positionMs: Long = 0,
     val positionAt: Long = 0,
     val speed: Float = 1f,
+    /** The playlist/album/artist this track is playing from, e.g. "spotify:playlist:…". */
+    val contextUri: String? = null,
 ) {
     /** Same track (play/pause and position changes don't count). */
     val trackKey: Pair<String?, String?> get() = title to artist
@@ -65,6 +68,9 @@ object SpotifyNowPlaying {
 
     private const val TAG = "Underscore"
     const val SPOTIFY_PACKAGE = "com.spotify.tv.android"
+
+    /** Spotify's metadata extra naming what's playing (playlist/album/artist URI). */
+    private const val EXTRA_CONTEXT_URI = "com.spotify.music.extra.CONTEXT_URI"
 
     private val _state = MutableStateFlow<NowPlaying?>(null)
 
@@ -119,6 +125,32 @@ object SpotifyNowPlaying {
 
     fun skipPrevious() = controller?.transportControls?.skipToPrevious()
 
+    /**
+     * Asks Spotify on this device to play [uri] (a playlist, album or artist) through its media
+     * session's "play from URI" ("Level 1.5": no Web API). False if Spotify isn't running here
+     * or doesn't offer it.
+     */
+    fun playUri(uri: String): Boolean {
+        val c = controller ?: return false
+        if (((c.playbackState?.actions ?: 0L) and PlaybackState.ACTION_PLAY_FROM_URI) == 0L) return false
+        Log.i(TAG, "Spotify: play $uri")
+        c.transportControls.playFromUri(uri.toUri(), null)
+        return true
+    }
+
+    /** Debug: logs what Spotify's session exposes beyond the basics (read-only). */
+    fun inspect() {
+        val c = controller ?: run { Log.i(TAG, "Spotify inspect: no session"); return }
+        val m = c.metadata
+        Log.i(TAG, "Spotify inspect: actions=${c.playbackState?.actions}, queueTitle='${c.queueTitle}', queue=${c.queue?.size}")
+        Log.i(TAG, "Spotify inspect: metadata keys=${m?.keySet()?.sorted()}")
+        Log.i(TAG, "Spotify inspect: mediaId=${m?.getString(MediaMetadata.METADATA_KEY_MEDIA_ID)}, mediaUri=${m?.getString(MediaMetadata.METADATA_KEY_MEDIA_URI)}")
+        Log.i(TAG, "Spotify inspect: context=${m?.getString(EXTRA_CONTEXT_URI)}, album=${m?.getString("com.spotify.music.extra.ALBUM_URI")}, subtitle=${m?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)}")
+        Log.i(TAG, "Spotify inspect: state extras=${c.playbackState?.extras?.keySet()?.associateWith { c.playbackState?.extras?.get(it) }}")
+        Log.i(TAG, "Spotify inspect: session extras=${c.extras?.keySet()?.associateWith { c.extras?.get(it) }}")
+        c.queue?.take(3)?.forEach { Log.i(TAG, "Spotify inspect: queue item id=${it.queueId} mediaId=${it.description.mediaId} title=${it.description.title}") }
+    }
+
     private fun onSessionsChanged(sessions: List<MediaController>?) {
         val spotify = sessions?.firstOrNull { it.packageName == SPOTIFY_PACKAGE }
         if (spotify?.sessionToken == controller?.sessionToken) return
@@ -169,6 +201,7 @@ object SpotifyNowPlaying {
             positionMs = playback?.position?.coerceAtLeast(0) ?: 0,
             positionAt = playback?.lastPositionUpdateTime ?: android.os.SystemClock.elapsedRealtime(),
             speed = playback?.playbackSpeed?.takeIf { it > 0f } ?: 1f,
+            contextUri = metadata?.getString(EXTRA_CONTEXT_URI)?.takeIf { it.startsWith("spotify:") },
         )
         val previous = _state.value
         _state.value = next

@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity() {
                 val weather by viewModel.weather.collectAsStateWithLifecycle()
                 val scenes by viewModel.scenes.collectAsStateWithLifecycle()
                 val stats by viewModel.stats.collectAsStateWithLifecycle()
+                val spotifyRecent by viewModel.spotifyRecent.collectAsStateWithLifecycle()
                 val serverStatus by viewModel.serverStatus.collectAsStateWithLifecycle()
                 val nowPlaying by SpotifyNowPlaying.state.collectAsStateWithLifecycle()
                 val spotifyAccess by SpotifyNowPlaying.access.collectAsStateWithLifecycle()
@@ -182,7 +183,7 @@ class MainActivity : ComponentActivity() {
                                     ),
                                 ) {
                                     CompositionLocalProvider(LocalUserActivity provides ::noteInput) {
-                                        Screen(state, recent, scenes, weather, nowPlaying, spotifyAccess, stats, serverStatus)
+                                        Screen(state, recent, scenes, weather, nowPlaying, spotifyAccess, stats, serverStatus, spotifyRecent)
                                     }
                                 }
                             }
@@ -254,6 +255,7 @@ class MainActivity : ComponentActivity() {
         spotifyAccess: Boolean,
         stats: com.lankyjames.underscore.ui.DashboardStats?,
         serverStatus: com.lankyjames.underscore.ui.ServerStatus,
+        spotifyRecent: List<com.lankyjames.underscore.history.SpotifyContext>,
     ) {
         when (state) {
             is UiState.Loading -> LoadingScreen(state)
@@ -286,6 +288,9 @@ class MainActivity : ComponentActivity() {
                 stats = stats,
                 serverStatus = serverStatus,
                 sleepLabel = sleepTimer.label(),
+                spotifyRecent = spotifyRecent,
+                onPlaySpotify = viewModel::playSpotifyContext,
+                onSetSceneSpotify = viewModel::setSceneSpotify,
             )
             is UiState.Settings -> {
                 BackHandler { viewModel.goHome() }

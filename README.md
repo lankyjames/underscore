@@ -19,8 +19,9 @@ The Plex app can't do this: it takes Android's audio focus and pauses whenever S
    - **Header:** clock, date and weather.
    - **Hero:** your current or last scene, with **Resume** focused, so one OK press brings it back. Beside it, what Spotify is playing (album art, track, artist) with previous / play-pause / next buttons.
    - **Stats line** (under the hero): ambience time this week, most played (30 days), a time-of-day pick, and whether your Plex server is online.
-   - **Scenes:** your saved scenes (a video plus its ambience volume). OK plays one at its volume. Hold OK for Play / Rename / Delete.
+   - **Scenes:** your saved scenes (a video, its ambience volume, and the Spotify playlist that was playing when you saved it). OK plays the video at its volume and starts the playlist in Spotify. Hold OK for Play / Rename / Delete, and to add, change or drop the playlist.
    - **Recent ambience:** the scenes you've played lately.
+   - **Recently on Spotify:** playlists and albums you've played in Spotify on the Shield. OK plays one. (Spotify needs to be running on the Shield.)
    - **Browse:** one card per library, opening its grid.
 4. Pick a scene. It plays full screen and loops. Start music in Spotify (on the TV or from your phone via Spotify Connect) and both play together.
 5. To keep a video and volume you like, save it as a **scene**: press the bookmark in the playback overlay, or hold OK on a video in the grid or the Recent row. It's saved at the current ambience volume. Saving the same video at the same volume again just tells you it's already saved.

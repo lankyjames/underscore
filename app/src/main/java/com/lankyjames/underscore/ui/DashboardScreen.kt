@@ -39,6 +39,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import com.lankyjames.underscore.history.SavedScene
+import com.lankyjames.underscore.history.SpotifyContext
+import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 import com.lankyjames.underscore.playback.VolumeCurve
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.clip
@@ -102,6 +105,9 @@ fun DashboardScreen(
     stats: DashboardStats?,
     serverStatus: ServerStatus,
     sleepLabel: String?,
+    spotifyRecent: List<SpotifyContext>,
+    onPlaySpotify: (SpotifyContext) -> Unit,
+    onSetSceneSpotify: (SavedScene, Boolean) -> Unit,
 ) {
     val heroButton = remember { FocusRequester() }
     val firstScene = remember { FocusRequester() }
@@ -119,6 +125,9 @@ fun DashboardScreen(
             onPlay = { onPlaySavedScene(scene) },
             onRename = { onRenameScene(scene, it) },
             onDelete = { onDeleteScene(scene) },
+            currentSpotify = nowPlaying?.takeIf { spotifyAccess && it.hasTrack }?.contextUri,
+            onUseCurrentSpotify = { onSetSceneSpotify(scene, true) },
+            onRemoveSpotify = { onSetSceneSpotify(scene, false) },
         )
     }
     val active = playback.isActive
@@ -213,6 +222,24 @@ fun DashboardScreen(
                         onClick = { onPlayScene(usage) },
                         onLongClick = { onSaveRecent(usage) },
                         modifier = if (index == 0) Modifier.focusRequester(firstRecent) else Modifier,
+                    )
+                }
+            }
+        }
+        if (spotifyAccess && spotifyRecent.isNotEmpty()) {
+            RowTitle("Recently on Spotify")
+            val firstSpotify = remember { FocusRequester() }
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.dpadRow(firstSpotify),
+            ) {
+                itemsIndexed(spotifyRecent, key = { _, it -> it.uri }) { index, context ->
+                    SpotifyCard(
+                        context,
+                        playing = nowPlaying?.contextUri == context.uri && nowPlaying.isPlaying,
+                        onClick = { onPlaySpotify(context) },
+                        modifier = if (index == 0) Modifier.focusRequester(firstSpotify) else Modifier,
                     )
                 }
             }
@@ -480,6 +507,43 @@ private fun SavedSceneCard(
         Text(scene.name, style = MaterialTheme.typography.titleSmall, color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             if (playing) "Playing  ·  ${VolumeCurve.label(scene.volumePercent)}" else "Volume ${VolumeCurve.label(scene.volumePercent)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (playing) AmbienceTokens.Highlight else AmbienceTokens.TextSecondary,
+        )
+        if (scene.spotifyUri != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(PlayerIcons.MusicNote, contentDescription = null, tint = AmbienceTokens.TextSecondary, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(scene.spotifyName ?: "Spotify playlist", style = MaterialTheme.typography.bodySmall, color = AmbienceTokens.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** A playlist/album seen playing on Spotify: cover, name, kind. OK plays it on the Shield. */
+@Composable
+private fun SpotifyCard(context: SpotifyContext, playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.width(150.dp)) {
+        Card(
+            onClick = onClick,
+            shape = CardDefaults.shape(CardShape),
+            scale = CardDefaults.scale(focusedScale = 1.08f),
+            border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, AmbienceTokens.FocusRing), shape = CardShape)),
+            glow = CardDefaults.glow(focusedGlow = Glow(elevationColor = AmbienceTokens.FocusGlow, elevation = 12.dp)),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+        ) {
+            Box(Modifier.fillMaxSize().background(AmbienceTokens.Placeholder), contentAlignment = Alignment.Center) {
+                if (context.image != null) {
+                    AsyncImage(model = context.image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                } else {
+                    Icon(PlayerIcons.MusicNote, contentDescription = null, tint = AmbienceTokens.TextSecondary, modifier = Modifier.size(40.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(context.name ?: context.kind, style = MaterialTheme.typography.titleSmall, color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            if (playing) "Playing" else context.kind,
             style = MaterialTheme.typography.bodySmall,
             color = if (playing) AmbienceTokens.Highlight else AmbienceTokens.TextSecondary,
         )

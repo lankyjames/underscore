@@ -40,9 +40,15 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
 
     val sleepTimer: com.lankyjames.underscore.playback.SleepTimer by lazy { com.lankyjames.underscore.playback.SleepTimer(playback) }
 
+    /** Spotify playlists seen playing, with names and covers. */
+    val spotifyLibrary: com.lankyjames.underscore.spotify.SpotifyLibrary by lazy {
+        com.lankyjames.underscore.spotify.SpotifyLibrary(history, http, appScope)
+    }
+
     override fun onCreate() {
         super.onCreate()
         SpotifyNowPlaying.start(this)
+        spotifyLibrary.start()
         logHistorySummary()
         if (BuildConfig.DEBUG) registerSpotifyDebugReceiver()
     }
@@ -71,6 +77,7 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
                     "next" -> SpotifyNowPlaying.skipNext()
                     "history" -> logHistorySummary()
                     "holdok" -> holdOk()
+                    "inspect" -> SpotifyNowPlaying.inspect()
                 }
             }
         }
