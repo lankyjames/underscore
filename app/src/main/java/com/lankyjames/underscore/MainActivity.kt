@@ -1,5 +1,6 @@
 package com.lankyjames.underscore
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
@@ -13,7 +14,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import android.os.SystemClock
+import kotlinx.coroutines.delay
+import com.lankyjames.underscore.ui.IdleCaption
+import com.lankyjames.underscore.ui.LocalUserActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,12 +68,23 @@ import com.lankyjames.underscore.ui.UiState
  * The dashboard is drawn over the scene with a dark wash, so the scene keeps playing behind
  * it; other screens are opaque Pine (the scene's sound carries on). Back from full screen
  * returns to whichever screen started playback; Back on the dashboard leaves the app.
+ *
+ * Idle mode: after the chosen minutes without a button press on the dashboard, it fades away
+ * to the playing scene with a small caption, or dims if nothing is playing; any button wakes it.
  */
 @OptIn(UnstableApi::class)
 class MainActivity : ComponentActivity() {
 
     private val viewModel: AppViewModel by viewModels()
     private val playback by lazy { (application as AmbienceApp).playback }
+    private val uiPrefs by lazy { (application as AmbienceApp).uiPrefs }
+
+    /** Idle mode: last button press (uptime ms), and whether the dashboard has gone idle. */
+    private var lastInputAt by mutableLongStateOf(SystemClock.uptimeMillis())
+    private var idle by mutableStateOf(false)
+
+    /** The key that woke the dashboard: its key-up is swallowed too. */
+    private var wakeKey: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,11 +108,37 @@ class MainActivity : ComponentActivity() {
                 val focusManager = LocalFocusManager.current
                 LaunchedEffect(state::class, watching) { focusManager.clearFocus(force = true) }
 
-                // Keep the screen on only while a scene is loaded, so the Shield can sleep otherwise.
-                LaunchedEffect(active) {
-                    if (active) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                // Keep the screen on only while a scene is actually playing (not paused, not stuck
+                // on an error), so the Shield can sleep or start its screensaver otherwise.
+                val keepOn = active && !playback.videoPaused && playback.error == null
+                LaunchedEffect(keepOn) {
+                    if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
+
+                // Idle mode: only on the dashboard (not full screen, not other screens).
+                val idleMs = uiPrefs.idleMinutes * 60_000L
+                val canIdle = state is UiState.Home && !watching && idleMs > 0
+                LaunchedEffect(lastInputAt, canIdle, idleMs) {
+                    if (!canIdle) {
+                        idle = false
+                        return@LaunchedEffect
+                    }
+                    delay((lastInputAt + idleMs - SystemClock.uptimeMillis()).coerceAtLeast(0))
+                    Log.i("Underscore", "Idle: dashboard ${if (playback.isActive) "fades to the scene" else "dims"}")
+                    idle = true
+                }
+                val idleOverScene = idle && active
+                val dashboardAlpha by animateFloatAsState(
+                    if (idleOverScene) 0f else 1f,
+                    tween(if (idleOverScene) 1_500 else 400),
+                    label = "idleFade",
+                )
+                val dimAlpha by animateFloatAsState(
+                    if (idle && !active) 0.75f else 0f,
+                    tween(if (idle) 1_500 else 400),
+                    label = "idleDim",
+                )
 
                 Box(Modifier.fillMaxSize().background(if (active) Color.Black else MaterialTheme.colorScheme.background)) {
                     if (active) ContentFrame(player = playback.player, modifier = Modifier.fillMaxSize())
@@ -102,14 +154,28 @@ class MainActivity : ComponentActivity() {
                     } else {
                         val overVideo = active && state is UiState.Home
                         Surface(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = dashboardAlpha },
                             colors = SurfaceDefaults.colors(
                                 containerColor = if (overVideo) AmbiencePalette.Scrim.copy(alpha = 0.6f) else MaterialTheme.colorScheme.background,
                             ),
                         ) {
-                            Screen(state, recent, scenes, weather, nowPlaying, spotifyAccess, stats, serverStatus)
+                            CompositionLocalProvider(LocalUserActivity provides ::noteInput) {
+                                Screen(state, recent, scenes, weather, nowPlaying, spotifyAccess, stats, serverStatus)
+                            }
                         }
                     }
+
+                    // Idle over a scene: just the video and a small now-playing caption.
+                    AnimatedVisibility(
+                        visible = idleOverScene,
+                        enter = fadeIn(tween(1_500)),
+                        exit = fadeOut(tween(300)),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 40.dp),
+                    ) {
+                        IdleCaption(sceneTitle = playback.request?.title.orEmpty(), nowPlaying = nowPlaying.takeIf { spotifyAccess })
+                    }
+                    // Idle with nothing playing: dim the dashboard.
+                    if (dimAlpha > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAlpha)))
 
                     banner?.let {
                         BannerMessage(it.text, it.id, Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp))
@@ -174,6 +240,8 @@ class MainActivity : ComponentActivity() {
                     nowPlaying = nowPlaying,
                     captionOn = playback.spotifyCaption,
                     onToggleCaption = playback::toggleSpotifyCaption,
+                    idleMinutes = uiPrefs.idleMinutes,
+                    onNextIdle = uiPrefs::nextIdleMinutes,
                     onSignOut = viewModel::signOut,
                 )
             }
@@ -201,6 +269,46 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /**
+     * Every button press counts as activity for idle mode. While idle, the press that wakes
+     * the dashboard is swallowed (down and up), so it doesn't also press whatever had focus.
+     * Media and volume keys pass straight through (play/pause belongs to Spotify) and don't wake.
+     */
+    // Activity.dispatchKeyEvent is public platform API; AndroidX only marks its own compat
+    // override restricted. Overriding it is the one hook that sees every key, focused or not.
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (isPassThroughKey(event.keyCode)) return super.dispatchKeyEvent(event)
+        noteInput()
+        if (event.action == KeyEvent.ACTION_DOWN && idle) {
+            idle = false
+            wakeKey = event.keyCode
+            Log.i("Underscore", "Idle: woken by a button press")
+            return true
+        }
+        if (wakeKey == event.keyCode) {
+            if (event.action == KeyEvent.ACTION_UP) wakeKey = null
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun noteInput() {
+        lastInputAt = SystemClock.uptimeMillis()
+    }
+
+    // An explicit list: KeyEvent.isMediaSessionKey() only exists from Android 12 (crashes on the Shield's 11).
+    private fun isPassThroughKey(code: Int): Boolean = code in PASS_THROUGH_KEYS
+
+    private companion object {
+        val PASS_THROUGH_KEYS = setOf(
+            KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_MEDIA_STOP, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+            KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_HEADSETHOOK,
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_MUTE,
+        )
     }
 
     /**
@@ -243,6 +351,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        noteInput() // coming back counts as activity
+        idle = false
         SpotifyNowPlaying.start(this) // picks up access granted while the app was away
         viewModel.onAppVisible()
         playback.onAppVisible()

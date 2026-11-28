@@ -33,6 +33,8 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
 
     val history: PlayHistory by lazy { PlayHistory(this) }
 
+    val uiPrefs: com.lankyjames.underscore.data.UiPrefs by lazy { com.lankyjames.underscore.data.UiPrefs(this) }
+
     /** The one ambience player, shared by the dashboard and full-screen playback. */
     val playback: AmbiencePlayback by lazy { AmbiencePlayback(this) }
 

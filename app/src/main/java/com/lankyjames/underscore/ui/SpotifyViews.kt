@@ -177,15 +177,7 @@ fun SpotifyCaption(nowPlaying: NowPlaying?, modifier: Modifier = Modifier) {
             pausedLong = true
         }
     }
-    var drift by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(DRIFT_MS)
-            drift = (drift + 1) % DriftSteps.size
-        }
-    }
-    val dx by animateDpAsState(DriftSteps[drift].first.dp, tween(2_000), label = "driftX")
-    val dy by animateDpAsState(DriftSteps[drift].second.dp, tween(2_000), label = "driftY")
+    val (dx, dy) = burnInDrift()
 
     AnimatedVisibility(
         visible = track != null && !pausedLong,
@@ -220,6 +212,60 @@ fun SpotifyCaption(nowPlaying: NowPlaying?, modifier: Modifier = Modifier) {
                     if (track?.isPlaying == false) {
                         Text("Paused", style = MaterialTheme.typography.labelMedium, color = AmbienceTokens.StatusText)
                     }
+                }
+            }
+        }
+    }
+}
+
+/** A few dp of slow movement every [DRIFT_MS], for anything that sits on screen for hours. */
+@Composable
+private fun burnInDrift(): Pair<Dp, Dp> {
+    var drift by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(DRIFT_MS)
+            drift = (drift + 1) % DriftSteps.size
+        }
+    }
+    val dx by animateDpAsState(DriftSteps[drift].first.dp, tween(2_000), label = "driftX")
+    val dy by animateDpAsState(DriftSteps[drift].second.dp, tween(2_000), label = "driftY")
+    return dx to dy
+}
+
+/**
+ * Idle mode's caption over the scene: the scene's title and, when Spotify has a track, its
+ * art, title and artist. Drifts like the playback caption.
+ */
+@Composable
+fun IdleCaption(sceneTitle: String, nowPlaying: NowPlaying?, modifier: Modifier = Modifier) {
+    val track = nowPlaying?.takeIf { it.hasTrack }
+    val (dx, dy) = burnInDrift()
+    Row(
+        modifier
+            .offset { IntOffset(dx.roundToPx(), dy.roundToPx()) }
+            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+            .padding(start = if (track != null) 10.dp else 22.dp, top = 10.dp, bottom = 10.dp, end = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (track != null) {
+            Artwork(track, size = 60.dp)
+            Spacer(Modifier.width(16.dp))
+        }
+        Column(Modifier.widthIn(max = 420.dp)) {
+            Text(sceneTitle, style = MaterialTheme.typography.titleMedium, color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (track != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(PlayerIcons.MusicNote, contentDescription = null, tint = AmbiencePalette.Linen.copy(alpha = 0.72f), modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        listOfNotNull(track.title, track.artist?.takeIf { it.isNotBlank() }).joinToString("  ·  ") +
+                            if (track.isPlaying) "" else "  (paused)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AmbiencePalette.Linen.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

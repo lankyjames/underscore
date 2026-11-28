@@ -26,10 +26,13 @@ The Plex app can't do this: it takes Android's audio focus and pauses whenever S
 5. To keep a video and volume you like, save it as a **scene**: press the bookmark in the playback overlay, or hold OK on a video in the grid or the Recent row. It's saved at the current ambience volume. Saving the same video at the same volume again just tells you it's already saved.
 6. Press **Back** and the scene keeps playing behind the dashboard. The hero then offers **Watch**, **Next video** and **Stop**.
 
+**Idle mode:** after 5 minutes without a button press (changeable in Settings, or off), the dashboard fades away to the playing scene with a small caption (scene and Spotify track), or dims if nothing is playing. Any button brings it back; that press only wakes it. Play/pause and volume keys pass straight through. The screen is kept on only while a scene is actually playing, so the Shield's screensaver and sleep still work otherwise.
+
 **Settings** (top right of the dashboard):
 - **Plex:** server and library.
 - **Weather location:** a town search by Open-Meteo. Press OK on the box to type. Only the place you pick is ever sent; there's no IP-based lookup.
 - **Spotify:** access status (with the one-time grant command if it's missing) and the **Spotify caption during playback** switch.
+- **Idle mode:** 1, 2, 5, 10, 15 or 30 minutes, or off (OK steps through them).
 - **Sign out.**
 
 **Remote, during full-screen playback**

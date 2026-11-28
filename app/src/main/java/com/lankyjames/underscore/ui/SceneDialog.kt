@@ -16,6 +16,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -31,6 +33,12 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import com.lankyjames.underscore.history.SavedScene
 import com.lankyjames.underscore.playback.VolumeCurve
+
+/**
+ * Reports a button press to idle mode. Dialogs have their own window, so their keys never
+ * pass through the activity; they call this instead.
+ */
+val LocalUserActivity = staticCompositionLocalOf<() -> Unit> { {} }
 
 private enum class SceneDialogMode { MENU, RENAME, DELETE }
 
@@ -50,6 +58,7 @@ fun SceneDialog(
     var name by remember { mutableStateOf(scene.name) }
     val first = remember(mode) { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val userActivity = LocalUserActivity.current
     LaunchedEffect(mode) {
         repeat(10) {
             if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
@@ -68,6 +77,10 @@ fun SceneDialog(
     }) {
         Column(
             Modifier
+                .onPreviewKeyEvent {
+                    userActivity()
+                    false
+                }
                 .width(600.dp)
                 .background(AmbiencePalette.Surface, RoundedCornerShape(16.dp))
                 .padding(28.dp),

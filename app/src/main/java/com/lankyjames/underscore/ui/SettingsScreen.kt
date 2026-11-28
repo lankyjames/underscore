@@ -74,6 +74,8 @@ fun SettingsScreen(
     nowPlaying: NowPlaying?,
     captionOn: Boolean,
     onToggleCaption: () -> Unit,
+    idleMinutes: Int,
+    onNextIdle: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
@@ -177,6 +179,23 @@ fun SettingsScreen(
                 headlineContent = { Text("Spotify caption during playback") },
                 supportingContent = { Text("The track, artist and album art in the bottom-left corner of full-screen video.") },
                 trailingContent = { Switch(checked = captionOn && spotifyAccess, onCheckedChange = null) },
+            )
+
+            SectionTitle("Dashboard")
+            ListItem(
+                selected = false,
+                onClick = onNextIdle,
+                headlineContent = { Text("Idle mode") },
+                supportingContent = {
+                    Text(
+                        if (idleMinutes == 0) {
+                            "Off. The dashboard stays up until you leave it."
+                        } else {
+                            "After $idleMinutes min without a button press, the dashboard fades away to the playing scene (or dims if nothing is playing). Any button brings it back."
+                        },
+                    )
+                },
+                trailingContent = { Text(if (idleMinutes == 0) "Off" else "$idleMinutes min") },
             )
 
             SectionTitle("Account")
