@@ -118,7 +118,7 @@ fun LibraryScreen(
                         state.userName?.let { "Signed in as $it" },
                     ).joinToString("  ·  "),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.65f),
+                    color = AmbienceTokens.TextSecondary,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -218,12 +218,12 @@ private fun MediaCard(
             shape = CardDefaults.shape(CardShape),
             scale = CardDefaults.scale(focusedScale = 1.08f),
             border = CardDefaults.border(
-                focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = CardShape),
+                focusedBorder = Border(BorderStroke(3.dp, AmbienceTokens.FocusRing), shape = CardShape),
             ),
-            glow = CardDefaults.glow(focusedGlow = Glow(elevationColor = Color.White.copy(alpha = 0.25f), elevation = 12.dp)),
+            glow = CardDefaults.glow(focusedGlow = Glow(elevationColor = AmbienceTokens.FocusGlow, elevation = 12.dp)),
             modifier = Modifier.fillMaxWidth().aspectRatio(if (posters) 2f / 3f else 16f / 9f),
         ) {
-            Box(Modifier.fillMaxSize().background(Color(0xFF2A2F36))) {
+            Box(Modifier.fillMaxSize().background(AmbienceTokens.Placeholder)) {
                 val path = item.thumb
                 if (path != null) {
                     val context = LocalPlatformContext.current
@@ -244,31 +244,30 @@ private fun MediaCard(
                     Text(
                         "Last played",
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.White,
+                        color = AmbiencePalette.Linen,
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(8.dp)
-                            .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+                            .background(AmbiencePalette.EmberDeep, RoundedCornerShape(6.dp))
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
             }
         }
         Spacer(Modifier.height(10.dp))
-        val alpha = if (focused) 1f else 0.7f
         Text(
             item.title,
             style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            color = Color.White.copy(alpha = alpha),
+            color = if (focused) AmbiencePalette.Linen else AmbienceTokens.TextSecondary,
         )
         Text(
             secondaryLine(item, showEpisodeInfo),
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            color = Color.White.copy(alpha = alpha * 0.75f),
+            color = AmbienceTokens.TextSecondary.copy(alpha = if (focused) 1f else 0.75f),
         )
     }
 }
@@ -319,7 +318,7 @@ private fun Banner(text: String, id: Int, modifier: Modifier = Modifier) {
     Box(
         modifier
             .width(820.dp)
-            .background(Color.Black.copy(alpha = 0.85f), RoundedCornerShape(12.dp))
+            .background(AmbiencePalette.Surface.copy(alpha = 0.96f), RoundedCornerShape(12.dp))
             .padding(horizontal = 24.dp, vertical = 14.dp),
     ) {
         Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

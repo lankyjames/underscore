@@ -69,6 +69,8 @@ Running record of where the project stands. Update at the end of every phase.
 
 ## Log
 
+- **2026-11-27** — Applied the Midnight Pine & Ember theme (`AmbienceTheme`) to every screen, following DESIGN.md's "Applying it" table: Pine background (set explicitly, because tv-material's `Surface` defaults to the Surface color), Linen focus ring and glow on cards, deep ember "Last played" tag, ember link and code on sign-in, coral errors, Linen focus disc with a Pine glyph and ember status text in the playback overlay, black scrims over video. Checked on the Shield: grid, top bar focus, playback overlay.
+
 - **2026-11-27** — Renamed the app **Underscore** (application ID and Kotlin package `com.lankyjames.underscore`, Plex product name, log tags `Underscore`/`Underscore-Events`, banner). Installed as a new app; the old `com.example.ambience` is uninstalled, so signing in again was needed.
 
 - **2026-11-27** — Volume rework: Spotify at 40% still drowned the video at 200%. Added BS.1770 loudness leveling to −14 LUFS with a look-ahead limiter; the volume is now 0–150% where 100% = music loudness. Verified on the Shield via logs; user is happy with the levels for now and will judge over a few days of use.

@@ -39,8 +39,6 @@ import androidx.tv.material3.Text
 import com.lankyjames.underscore.plex.PlexResource
 import kotlinx.coroutines.delay
 
-private val PlexAccent = Color(0xFFE5A00D)
-private val ErrorText = Color(0xFFFF8A80)
 private val ScreenPadding = Modifier.padding(horizontal = 80.dp, vertical = 56.dp)
 
 @Composable
@@ -68,11 +66,11 @@ fun SignInScreen(state: UiState.SignIn) {
             Text("Sign in to Plex", style = MaterialTheme.typography.displaySmall)
             state.notice?.let {
                 Spacer(Modifier.height(12.dp))
-                Text(it, style = MaterialTheme.typography.titleMedium, color = PlexAccent)
+                Text(it, style = MaterialTheme.typography.titleMedium, color = AmbienceTokens.Highlight)
             }
             Spacer(Modifier.height(32.dp))
             Text("1.  On your phone or computer, go to", style = MaterialTheme.typography.titleLarge)
-            Text("plex.tv/link", style = MaterialTheme.typography.displaySmall, color = PlexAccent)
+            Text("plex.tv/link", style = MaterialTheme.typography.displaySmall, color = AmbienceTokens.Highlight)
             Spacer(Modifier.height(24.dp))
             Text("2.  Enter this code", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(8.dp))
@@ -96,7 +94,7 @@ fun SignInScreen(state: UiState.SignIn) {
                 Box(
                     Modifier
                         .size(280.dp)
-                        .background(Color(0xFF1C2127), RoundedCornerShape(16.dp))
+                        .background(AmbiencePalette.Surface, RoundedCornerShape(16.dp))
                         .padding(20.dp),
                 ) {
                     Image(bitmap = qr, contentDescription = "QR code that opens plex.tv/link with this code", modifier = Modifier.fillMaxSize())
@@ -121,7 +119,7 @@ private fun Countdown(expiresAtMs: Long) {
     Text(
         "A new code appears in %d:%02d".format(left / 60, left % 60),
         style = MaterialTheme.typography.bodyLarge,
-        color = Color.White.copy(alpha = 0.7f),
+        color = AmbienceTokens.TextSecondary,
     )
 }
 
@@ -142,7 +140,7 @@ fun ServerPickerScreen(
         Text("Underscore will play your videos from this server.", style = MaterialTheme.typography.bodyLarge)
         state.error?.let {
             Spacer(Modifier.height(16.dp))
-            Text(it, style = MaterialTheme.typography.titleMedium, color = ErrorText)
+            Text(it, style = MaterialTheme.typography.titleMedium, color = AmbienceTokens.ErrorText)
         }
         Spacer(Modifier.height(24.dp))
         if (state.servers.isEmpty()) {
@@ -200,7 +198,7 @@ fun LibraryPickerScreen(
         Text("Video libraries on ${state.serverName}", style = MaterialTheme.typography.bodyLarge)
         state.error?.let {
             Spacer(Modifier.height(16.dp))
-            Text(it, style = MaterialTheme.typography.titleMedium, color = ErrorText)
+            Text(it, style = MaterialTheme.typography.titleMedium, color = AmbienceTokens.ErrorText)
         }
         Spacer(Modifier.height(24.dp))
         Column(Modifier.width(760.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

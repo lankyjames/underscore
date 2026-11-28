@@ -1,5 +1,7 @@
 package com.lankyjames.underscore
 
+import com.lankyjames.underscore.ui.AmbienceTheme
+import androidx.tv.material3.SurfaceDefaults
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -11,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.darkColorScheme
 import com.lankyjames.underscore.ui.AppViewModel
 import com.lankyjames.underscore.ui.LibraryPickerScreen
 import com.lankyjames.underscore.ui.LibraryScreen
@@ -36,8 +37,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         collectEvents()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(modifier = Modifier.fillMaxSize()) {
+            AmbienceTheme {
+                // Pine background (tv-material's Surface defaults to the Surface color).
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    colors = SurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                ) {
                     val state by viewModel.state.collectAsStateWithLifecycle()
                     when (val s = state) {
                         is UiState.Loading -> LoadingScreen(s)

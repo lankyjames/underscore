@@ -58,7 +58,9 @@ import androidx.media3.common.Player
 import com.lankyjames.underscore.playback.VolumeCurve
 import kotlinx.coroutines.delay
 
-private val Amber = Color(0xFFF4B860)
+/** Over video: Linen text, Ember for status/boost, black scrims (DESIGN.md rule 2). */
+private val OverlayText = AmbiencePalette.Linen
+private val Amber = AmbienceTokens.StatusText
 
 /** Seconds of no key presses before the playback overlay hides itself. */
 private const val OVERLAY_TIMEOUT_MS = 6_000L
@@ -108,8 +110,8 @@ fun PlaybackOverlay(
             }
             .padding(start = 56.dp, end = 56.dp, top = 72.dp, bottom = 36.dp),
     ) {
-        Text(title, style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(description, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
+        Text(title, style = MaterialTheme.typography.headlineMedium, color = OverlayText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(description, style = MaterialTheme.typography.bodyLarge, color = OverlayText.copy(alpha = 0.7f), maxLines = 1)
         Spacer(Modifier.height(14.dp))
         Progress(player, paused)
         Spacer(Modifier.height(18.dp))
@@ -168,20 +170,20 @@ fun PlaybackOverlay(
         Text(
             busyText ?: focusedName ?: "",
             style = MaterialTheme.typography.titleSmall,
-            color = if (busyText != null) Amber else Color.White.copy(alpha = 0.75f),
+            color = if (busyText != null) Amber else AmbienceTokens.HintText.copy(alpha = 0.8f),
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
         Spacer(Modifier.height(8.dp))
         Text(
             "Left / Right on the slider: volume  ·  Back: hide  ·  The remote's play/pause controls Spotify",
             style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.45f),
+            color = OverlayText.copy(alpha = 0.45f),
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
     }
 }
 
-private val Ink = Color(0xFF14171A)
+private val Ink = AmbiencePalette.Pine
 
 /**
  * Borderless symbol button: a white glyph at rest; focused, a soft white disc with a dark
@@ -204,12 +206,12 @@ private fun SymbolButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .background(if (focused) Color.White.copy(alpha = 0.92f) else Color.Transparent, CircleShape)
-            .border(1.dp, if (large && !focused) Color.White.copy(alpha = 0.35f) else Color.Transparent, CircleShape)
+            .background(if (focused) AmbienceTokens.FocusRing else Color.Transparent, CircleShape)
+            .border(1.dp, if (large && !focused) OverlayText.copy(alpha = 0.35f) else Color.Transparent, CircleShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        content(if (focused) Ink else Color.White.copy(alpha = 0.85f))
+        content(if (focused) Ink else OverlayText.copy(alpha = 0.85f))
     }
 }
 
@@ -246,14 +248,14 @@ private fun Progress(player: Player?, paused: Boolean) {
             Modifier
                 .weight(1f)
                 .height(4.dp)
-                .background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(2.dp)),
+                .background(OverlayText.copy(alpha = 0.22f), RoundedCornerShape(2.dp)),
         ) {
             if (duration > 0) {
                 Box(
                     Modifier
                         .fillMaxHeight()
                         .fillMaxWidth((position.toFloat() / duration).coerceIn(0f, 1f))
-                        .background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(2.dp)),
+                        .background(OverlayText.copy(alpha = 0.85f), RoundedCornerShape(2.dp)),
                 )
             }
         }
@@ -261,7 +263,7 @@ private fun Progress(player: Player?, paused: Boolean) {
         Text(
             (if (duration > 0) "${clock(position)} / ${clock(duration)}" else clock(position)) + if (paused) "  ·  Paused" else "",
             style = MaterialTheme.typography.bodyMedium,
-            color = if (paused) Amber else Color.White.copy(alpha = 0.75f),
+            color = if (paused) Amber else OverlayText.copy(alpha = 0.75f),
         )
     }
 }
@@ -292,19 +294,19 @@ private fun VolumeSlider(percent: Int, onStep: (Int) -> Unit, modifier: Modifier
                 }
             }
             .focusable()
-            .background(Color.White.copy(alpha = if (focused) 0.10f else 0.04f), shape)
-            .border(BorderStroke(1.dp, Color.White.copy(alpha = if (focused) 0.7f else 0f)), shape)
+            .background(OverlayText.copy(alpha = if (focused) 0.10f else 0.04f), shape)
+            .border(BorderStroke(1.dp, OverlayText.copy(alpha = if (focused) 0.7f else 0f)), shape)
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Ambience volume", style = MaterialTheme.typography.titleMedium, color = Color.White)
+        Text("Ambience volume", style = MaterialTheme.typography.titleMedium, color = OverlayText)
         Spacer(Modifier.width(20.dp))
         VolumeBar(percent, Modifier.width(360.dp), bright = focused)
         Spacer(Modifier.width(20.dp))
         Text(
             VolumeCurve.label(percent),
             style = MaterialTheme.typography.titleMedium,
-            color = if (percent > 100) Amber else Color.White,
+            color = if (percent > 100) Amber else OverlayText,
             modifier = Modifier.width(220.dp),
         )
     }
@@ -315,13 +317,13 @@ private fun VolumeBar(percent: Int, modifier: Modifier = Modifier, bright: Boole
     Box(
         modifier
             .height(8.dp)
-            .background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(4.dp)),
+            .background(OverlayText.copy(alpha = 0.22f), RoundedCornerShape(4.dp)),
     ) {
         Box(
             Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(percent / VolumeCurve.MAX_PERCENT.toFloat())
-                .background(if (percent > 100) Amber else Color.White.copy(alpha = if (bright) 1f else 0.8f), RoundedCornerShape(4.dp)),
+                .background(if (percent > 100) Amber else OverlayText.copy(alpha = if (bright) 1f else 0.8f), RoundedCornerShape(4.dp)),
         )
         // Tick at 100% (music loudness).
         Box(Modifier.fillMaxWidth(100f / VolumeCurve.MAX_PERCENT).align(Alignment.CenterStart)) {
@@ -330,7 +332,7 @@ private fun VolumeBar(percent: Int, modifier: Modifier = Modifier, bright: Boole
                     .align(Alignment.CenterEnd)
                     .width(2.dp)
                     .height(16.dp)
-                    .background(Color.White.copy(alpha = 0.6f)),
+                    .background(OverlayText.copy(alpha = 0.6f)),
             )
         }
     }
@@ -353,7 +355,7 @@ fun VolumeToast(percent: Int, changeCount: Int, modifier: Modifier = Modifier) {
             .padding(horizontal = 28.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Ambience volume  ${VolumeCurve.label(percent)}", color = Color.White, style = MaterialTheme.typography.titleMedium)
+        Text("Ambience volume  ${VolumeCurve.label(percent)}", color = OverlayText, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(12.dp))
         VolumeBar(percent, Modifier.width(320.dp))
     }
@@ -372,7 +374,7 @@ fun InfoOverlay(text: String?, shownCount: Int, modifier: Modifier = Modifier) {
     if (!visible || text == null) return
     Text(
         text = text,
-        color = Color.White,
+        color = OverlayText,
         style = MaterialTheme.typography.titleMedium,
         modifier = modifier
             .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
@@ -394,12 +396,12 @@ fun PlayerErrorPanel(
     Column(
         modifier = modifier
             .width(760.dp)
-            .background(Color(0xF01C2127), RoundedCornerShape(16.dp))
+            .background(AmbienceTokens.PanelOverVideo, RoundedCornerShape(16.dp))
             .padding(36.dp),
     ) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White)
+        Text(title, style = MaterialTheme.typography.headlineSmall, color = OverlayText)
         Spacer(Modifier.height(10.dp))
-        Text(detail, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.8f))
+        Text(detail, style = MaterialTheme.typography.bodyLarge, color = OverlayText.copy(alpha = 0.8f))
         Spacer(Modifier.height(28.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Button(onClick = onRetry, modifier = Modifier.focusRequester(retry)) { Text("Try again") }

@@ -2,7 +2,7 @@
 
 Visual direction for the app, written 2026-11-27. The palette is **Midnight Pine & Ember**: deep pine greens, warm linen text and one ember accent, calm next to fire and nature footage. The code is in `app/src/main/java/com/lankyjames/underscore/ui/AmbienceTheme.kt`.
 
-**Status:** proposal. `AmbienceTheme.kt` exists but nothing uses it yet. It gets applied in the dashboard and design phase (see "Applying it" below).
+**Status:** applied to all existing screens on 2026-11-27 (see "Applying it" below). The launcher icon and banner move to the palette in the branding step.
 
 ## Palette
 

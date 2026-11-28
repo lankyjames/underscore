@@ -1,5 +1,6 @@
 package com.lankyjames.underscore
 
+import com.lankyjames.underscore.ui.AmbienceTheme
 import android.content.Context
 import android.os.Bundle
 import android.os.Handler
@@ -22,7 +23,6 @@ import com.lankyjames.underscore.ui.PlaybackOverlay
 import com.lankyjames.underscore.ui.PlayerErrorPanel
 import com.lankyjames.underscore.ui.StatusNote
 import com.lankyjames.underscore.ui.VolumeToast
-import androidx.tv.material3.darkColorScheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.log10
@@ -114,7 +114,7 @@ class PlayerActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         volumePercent = VolumeCurve.clamp(prefs.getInt(KEY_VOLUME_PERCENT, VolumeCurve.DEFAULT_PERCENT))
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            AmbienceTheme {
                 // Back hides the overlay first; with an error showing, it leaves for the library.
                 BackHandler(enabled = overlayVisible && error == null) { overlayVisible = false }
                 BackHandler(enabled = error != null) { backToLibrary() }
