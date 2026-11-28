@@ -47,16 +47,3 @@ enum class FailureKind {
     /** This video can't be played (no media, Plex refused to convert it…). */
     OTHER,
 }
-
-/**
- * Hands a request from the library screen to PlayerActivity in memory, so the token never
- * travels in an Intent. If the process died meanwhile, the player finds nothing and closes.
- */
-object PlaybackHolder {
-    @Volatile
-    var request: PlaybackRequest? = null
-
-    /** Set by the player when it closes because of a problem the library screen must handle. */
-    @Volatile
-    var exitProblem: FailureKind? = null
-}

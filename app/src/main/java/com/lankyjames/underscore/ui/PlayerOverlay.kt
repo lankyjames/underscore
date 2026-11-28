@@ -161,9 +161,9 @@ fun PlaybackOverlay(
             }
             SymbolButton(
                 onClick = onBackToLibrary,
-                modifier = Modifier.align(Alignment.CenterEnd).then(track("Back to library")),
+                modifier = Modifier.align(Alignment.CenterEnd).then(track("Dashboard")),
             ) { tint ->
-                Icon(PlayerIcons.Library, contentDescription = "Back to library", tint = tint, modifier = Modifier.size(24.dp))
+                Icon(PlayerIcons.Library, contentDescription = "Dashboard", tint = tint, modifier = Modifier.size(24.dp))
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -405,7 +405,7 @@ fun PlayerErrorPanel(
         Spacer(Modifier.height(28.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Button(onClick = onRetry, modifier = Modifier.focusRequester(retry)) { Text("Try again") }
-            OutlinedButton(onClick = onBackToLibrary) { Text("Back to library") }
+            OutlinedButton(onClick = onBackToLibrary) { Text("Close") }
         }
     }
 }

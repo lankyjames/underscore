@@ -3,6 +3,7 @@ package com.lankyjames.underscore
 import android.app.Application
 import android.util.Log
 import com.lankyjames.underscore.history.PlayHistory
+import com.lankyjames.underscore.playback.AmbiencePlayback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +32,9 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val history: PlayHistory by lazy { PlayHistory(this) }
+
+    /** The one ambience player, shared by the dashboard and full-screen playback. */
+    val playback: AmbiencePlayback by lazy { AmbiencePlayback(this) }
 
     override fun onCreate() {
         super.onCreate()

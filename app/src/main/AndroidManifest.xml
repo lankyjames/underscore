@@ -28,10 +28,6 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".PlayerActivity"
-            android:exported="false" />
-
         <!-- Spotify "Level 1": the listener grant is what lets the app read Spotify's media
              session. Granted once over adb (the Shield has no settings screen for it). -->
         <service

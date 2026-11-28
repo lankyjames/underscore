@@ -23,6 +23,8 @@ class PlayTracker(
     private val isPlaying: () -> Boolean,
     private val spotifyPlaying: () -> Boolean,
     private val volumePercent: () -> Int,
+    /** Called after the session's final save (or removal). */
+    private val onEnded: () -> Unit = {},
 ) {
     private val handler = Handler(Looper.getMainLooper())
     /** Inserting the session row; later saves wait for it. */
@@ -75,6 +77,7 @@ class PlayTracker(
                 }
             }.onFailure { Log.w(TAG, "History: final save failed: ${it.message}") }
             Log.i(TAG, "History: '${scene.title}' session ended, ${playedNow}s played (${spotifyNow}s with Spotify)")
+            onEnded()
         }
     }
 

@@ -89,18 +89,17 @@ fun LibraryScreen(
     state: UiState.Library,
     onSelect: (PlexMetadata) -> Unit,
     onChangeLibrary: () -> Unit,
-    onChangeServer: () -> Unit,
     onPlayTest: () -> Unit,
-    onSignOut: () -> Unit,
 ) {
     val gridState = rememberLazyGridState()
-    val firstItem = remember { FocusRequester() }
     val libraryButton = remember { FocusRequester() }
-    val lastPlayedCard = remember { FocusRequester() }
+    // The card focus enters the grid on: the last-played video if it's loaded, else the first.
+    // It's also focusRestorer's fallback, because the restorer redirects *every* focus request
+    // entering the grid to its fallback (so a separate "last played" request would be overridden).
+    val entryCard = remember { FocusRequester() }
+    val entryKey = state.lastPlayedKey?.takeIf { key -> state.items.any { it.ratingKey == key } }
+        ?: state.items.firstOrNull()?.ratingKey
     var initialFocusDone by rememberSaveable(state.section.key) { mutableStateOf(false) }
-    // Card to focus once it's loaded: the last-played video, and again whenever that changes
-    // (e.g. after "Next video" in the player).
-    var pendingFocusKey by remember(state.section.key, state.lastPlayedKey) { mutableStateOf(state.lastPlayedKey) }
     val posters = state.section.usesPosters
 
     Column(Modifier.fillMaxSize()) {
@@ -124,10 +123,8 @@ fun LibraryScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val small = ButtonDefaults.ContentPadding
                 OutlinedButton(onClick = onChangeLibrary, modifier = Modifier.focusRequester(libraryButton), contentPadding = small) { Text("Libraries") }
-                OutlinedButton(onClick = onChangeServer, contentPadding = small) { Text("Server") }
                 // The Phase 0 sample clip, for quick audio-mixing checks during development.
                 if (BuildConfig.DEBUG) OutlinedButton(onClick = onPlayTest, contentPadding = small) { Text("Test video") }
-                OutlinedButton(onClick = onSignOut, contentPadding = small) { Text("Sign out") }
             }
         }
 
@@ -144,7 +141,7 @@ fun LibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                         verticalArrangement = Arrangement.spacedBy(24.dp),
                         // Coming back down from the top bar returns to the last focused card.
-                        modifier = Modifier.fillMaxSize().focusRestorer(firstItem),
+                        modifier = Modifier.fillMaxSize().focusRestorer(entryCard),
                     ) {
                         itemsIndexed(state.items, key = { _, item -> item.ratingKey }, contentType = { _, _ -> "card" }) { index, item ->
                             MediaCard(
@@ -154,37 +151,28 @@ fun LibraryScreen(
                                 showEpisodeInfo = state.section.type == "show",
                                 lastPlayed = item.ratingKey == state.lastPlayedKey,
                                 onClick = { onSelect(item) },
-                                modifier = Modifier
-                                    .then(if (index == 0) Modifier.focusRequester(firstItem) else Modifier)
-                                    .then(if (item.ratingKey == pendingFocusKey) Modifier.focusRequester(lastPlayedCard) else Modifier),
+                                modifier = if (item.ratingKey == entryKey) Modifier.focusRequester(entryCard) else Modifier,
                             )
                         }
                     }
                 }
             }
 
-            state.banner?.let { Banner(it, state.bannerId, Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)) }
         }
     }
 
     // Focus the last-played card as soon as it has loaded. Until then (or without one), the
     // first card; in an empty library, the Libraries button.
-    LaunchedEffect(pendingFocusKey, state.items.size, state.loading) {
-        val key = pendingFocusKey
-        val index = if (key == null) -1 else state.items.indexOfFirst { it.ratingKey == key }
-        when {
-            index >= 0 -> {
-                if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) gridState.scrollToItem(index)
-                if (focusWhenReady(lastPlayedCard)) {
-                    pendingFocusKey = null
-                    initialFocusDone = true
-                }
-            }
-            initialFocusDone -> Unit
-            state.items.isNotEmpty() -> if (focusWhenReady(firstItem)) initialFocusDone = true
-            !state.loading -> if (focusWhenReady(libraryButton)) initialFocusDone = true
+    // On arrival: focus the entry card (scrolled into view); in an empty library, the Libraries button.
+    LaunchedEffect(entryKey, state.loading) {
+        if (initialFocusDone) return@LaunchedEffect
+        if (entryKey == null) {
+            if (!state.loading && focusWhenReady(libraryButton)) initialFocusDone = true
+            return@LaunchedEffect
         }
-        if (key != null && index < 0 && !state.loading) pendingFocusKey = null
+        val index = state.items.indexOfFirst { it.ratingKey == entryKey }
+        if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) gridState.scrollToItem(index)
+        if (focusWhenReady(entryCard)) initialFocusDone = true
     }
 }
 
@@ -307,7 +295,7 @@ private fun CenteredNote(text: String) {
 }
 
 @Composable
-private fun Banner(text: String, id: Int, modifier: Modifier = Modifier) {
+fun BannerMessage(text: String, id: Int, modifier: Modifier = Modifier) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(id) {
         visible = true

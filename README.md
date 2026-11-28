@@ -15,19 +15,31 @@ The Plex app can't do this: it takes Android's audio focus and pauses whenever S
 
 1. Open **Underscore** from the Shield's home screen (Apps row or "See all apps").
 2. The first time, sign in: go to **plex.tv/link** on your phone and enter the code on screen (or scan the QR code). Then pick your server and library. The app remembers all three.
-3. Pick a video in the grid. It plays full screen and loops. Start music in Spotify (on the TV or from your phone via Spotify Connect) and both play together.
+3. From then on the app opens to the **dashboard**:
+   - **Header:** clock, date and weather.
+   - **Hero:** your current or last scene, with **Resume** focused, so one OK press brings it back.
+   - **Recent ambience:** the scenes you've played lately.
+   - **Browse:** one card per library, opening its grid.
+4. Pick a scene. It plays full screen and loops. Start music in Spotify (on the TV or from your phone via Spotify Connect) and both play together.
+5. Press **Back** and the scene keeps playing behind the dashboard. The hero then offers **Watch**, **Next video** and **Stop**.
 
-**Remote, during playback**
+**Settings** (top right of the dashboard):
+- **Plex:** server and library.
+- **Weather location:** a town search by Open-Meteo. Press OK on the box to type. Only the place you pick is ever sent; there's no IP-based lookup.
+- **Spotify access:** status.
+- **Sign out.**
+
+**Remote, during full-screen playback**
 
 | Button | What it does |
 |---|---|
 | Up / Down | Ambience volume, 5% steps, 0–150%. Each video is automatically leveled to the loudness Spotify uses for music, so **100% ≈ music loudness**. Above 100% adds up to +6 dB, with a limiter so crackles never distort. Saved between sessions. |
-| OK / center | Shows the overlay: progress, volume slider (Left/Right), and video controls: back 30 s, pause/play, forward 30 s, next video, back to library. It hides after 6 seconds without a button press. |
-| Back | Hides the overlay, or returns to the library. |
+| OK / center | Shows the overlay: progress, volume slider (Left/Right), and video controls: back 30 s, pause/play, forward 30 s, next video, dashboard. It hides after 6 seconds without a button press. |
+| Back | Hides the overlay, or leaves full screen. The scene keeps playing behind the screen you started it from (dashboard or grid). |
 | Play / pause | Controls **Spotify**, not the video. That's deliberate: the app has no media session. |
 | TV volume keys | Change the TV's volume, so both sounds change. |
 
-Next time you open the app, the grid starts on the video you played last.
+Back on the dashboard leaves the app, which stops the scene. Pressing Home and coming back picks the scene up where it was. The library grid opens on the video you played last.
 
 ## Build and install
 

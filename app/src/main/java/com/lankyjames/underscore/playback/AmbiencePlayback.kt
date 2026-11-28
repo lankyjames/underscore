@@ -1,0 +1,535 @@
+package com.lankyjames.underscore.playback
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.edit
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
+import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.TeeAudioProcessor
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.util.EventLogger
+import com.lankyjames.underscore.AmbienceApp
+import com.lankyjames.underscore.PcmOnlyAudioOutputProvider
+import com.lankyjames.underscore.history.PlayTracker
+import com.lankyjames.underscore.spotify.SpotifyNowPlaying
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
+import kotlin.math.log10
+
+/** Shown when playback can't recover by itself. */
+data class PlayerError(val title: String, val detail: String, val kind: FailureKind)
+
+/**
+ * The app's one ambience player. It lives as long as the process (owned by [AmbienceApp]),
+ * so a scene keeps playing full-screen *and* behind the dashboard; screens only read its
+ * state and call its methods.
+ *
+ * Audio setup unchanged from Phases 0–4: no audio focus (`handleAudioFocus = false`, never
+ * reacting to focus changes), PCM-only output (no passthrough, offload or tunneling),
+ * [AmbienceLeveler] for loudness and volume, REPEAT_MODE_ONE, and no MediaSession, so the
+ * remote's play/pause keeps controlling Spotify.
+ *
+ * Playback stops when the app leaves the screen ([onAppHidden]) and picks up where it was when
+ * the app returns ([onAppVisible]); there's no background service.
+ *
+ * State is Compose snapshot state so screens can read it directly. Main thread only.
+ */
+@OptIn(UnstableApi::class)
+class AmbiencePlayback(private val app: AmbienceApp) {
+
+    var player by mutableStateOf<ExoPlayer?>(null)
+        private set
+
+    /** The loaded scene, kept while paused, retrying, showing an error, or the app is hidden. */
+    var request by mutableStateOf<PlaybackRequest?>(null)
+        private set
+
+    var volumePercent by mutableIntStateOf(VolumeCurve.DEFAULT_PERCENT)
+        private set
+
+    /** Paused from the overlay's button (never by the remote's media keys). */
+    var videoPaused by mutableStateOf(false)
+        private set
+
+    /** "Loading next video…" while the next one is prepared. */
+    var busyText by mutableStateOf<String?>(null)
+        private set
+
+    /** "Reconnecting…" while retrying after an error. */
+    var statusText by mutableStateOf<String?>(null)
+        private set
+
+    var error by mutableStateOf<PlayerError?>(null)
+        private set
+
+    /** The OK/center overlay over full-screen video. */
+    var overlayVisible by mutableStateOf(false)
+
+    /** Title card shown for a few seconds when playback starts; also short notices. */
+    var infoText by mutableStateOf<String?>(null)
+        private set
+    var infoShownCount by mutableIntStateOf(0)
+        private set
+
+    /** Incremented on every volume change so the quick-volume toast restarts its timer. */
+    var volumeChangeCount by mutableIntStateOf(0)
+        private set
+
+    /** A scene is loaded (it may be paused, retrying or showing an error). */
+    val isActive: Boolean get() = request != null
+
+    private val _problems = MutableSharedFlow<FailureKind>(extraBufferCapacity = 4)
+
+    /** Problems the app screens must handle: sign-in expired, or a server the user gave up on. */
+    val problems: SharedFlow<FailureKind> = _problems.asSharedFlow()
+
+    private val _historyChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+
+    /** A play-history session was saved (so the dashboard's Recent row can refresh). */
+    val historyChanged: SharedFlow<Unit> = _historyChanged.asSharedFlow()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val handler = Handler(Looper.getMainLooper())
+    private val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private var leveler: AmbienceLeveler? = null
+    private var tracker: PlayTracker? = null
+    private var attempt: PlaybackAttempt? = null
+    private var consecutiveFailures = 0
+    private var nextJob: Job? = null
+    private var visible = true
+    private var resumePositionMs: Long? = null
+
+    init {
+        volumePercent = VolumeCurve.clamp(prefs.getInt(KEY_VOLUME_PERCENT, VolumeCurve.DEFAULT_PERCENT))
+    }
+
+    // ---- Commands ---------------------------------------------------------------------------
+
+    /** Starts [next] from the beginning, replacing whatever was loaded. */
+    fun play(next: PlaybackRequest) {
+        nextJob?.cancel()
+        busyText = null
+        releasePlayer()
+        endSession()
+        request = next
+        videoPaused = false
+        error = null
+        statusText = null
+        consecutiveFailures = 0
+        resumePositionMs = null
+        if (visible) begin(next)
+        showInfo("${next.title}\n${next.description}")
+    }
+
+    /** Unloads the scene entirely (dashboard "Stop", leaving the app for good). */
+    fun stop() {
+        nextJob?.cancel()
+        busyText = null
+        handler.removeCallbacksAndMessages(null)
+        releasePlayer()
+        endSession()
+        request = null
+        error = null
+        statusText = null
+        overlayVisible = false
+        videoPaused = false
+        resumePositionMs = null
+    }
+
+    /** The app left the screen: free the player, keep the scene and position for [onAppVisible]. */
+    fun onAppHidden() {
+        visible = false
+        handler.removeCallbacksAndMessages(null)
+        player?.let { p -> if (p.duration > 0) resumePositionMs = p.currentPosition }
+        releasePlayer()
+        endSession()
+        overlayVisible = false
+    }
+
+    /** The app is back: carry on with the loaded scene where it was. */
+    fun onAppVisible() {
+        visible = true
+        val current = request ?: return
+        if (player == null && error == null) {
+            Log.i(TAG, "Resuming '${current.title}' at ${(resumePositionMs ?: 0) / 1000}s")
+            consecutiveFailures = 0
+            begin(current)
+        }
+    }
+
+    fun setVolume(percent: Int) {
+        volumePercent = VolumeCurve.clamp(percent)
+        leveler?.userGain = VolumeCurve.amplitude(volumePercent)
+        prefs.edit { putInt(KEY_VOLUME_PERCENT, volumePercent) }
+        volumeChangeCount++
+        Log.i(TAG, "Video volume $volumePercent% (${"%+.1f".format(20 * log10(VolumeCurve.amplitude(volumePercent).coerceAtLeast(1e-6f)))} dB vs music level)")
+    }
+
+    fun togglePause() {
+        videoPaused = !videoPaused
+        player?.playWhenReady = !videoPaused
+        Log.i(TAG, if (videoPaused) "Video paused" else "Video resumed")
+    }
+
+    /** Relative seek, kept inside the video (seeking past the end would just loop). */
+    fun seekBy(deltaMs: Long) {
+        val p = player ?: return
+        val duration = p.duration.takeIf { it > 0 } ?: return
+        val target = (p.currentPosition + deltaMs).coerceIn(0, (duration - 1_000).coerceAtLeast(0))
+        p.seekTo(target)
+        Log.i(TAG, "Seek ${if (deltaMs > 0) "+" else ""}${deltaMs / 1000}s to ${target / 1000}s")
+    }
+
+    /**
+     * "Next video": the current one keeps playing while the next is prepared (metadata,
+     * stream choice, transcode decision), then playback switches over.
+     */
+    fun playNext() {
+        val prepareNext = request?.next ?: return
+        if (nextJob?.isActive == true) return
+        busyText = "Loading next video…"
+        nextJob = scope.launch {
+            val result = prepareNext()
+            busyText = null
+            when (result) {
+                is PrepareResult.Ready -> {
+                    Log.i(TAG, "Next video: '${result.request.title}'")
+                    overlayVisible = false
+                    play(result.request)
+                }
+                is PrepareResult.Failed -> when (result.kind) {
+                    FailureKind.AUTH -> giveUp(FailureKind.AUTH)
+                    FailureKind.SERVER_UNREACHABLE -> showInfo("Can't load the next video: ${result.message}")
+                    FailureKind.OTHER -> showInfo(result.message)
+                }
+            }
+        }
+    }
+
+    fun retryNow() {
+        val current = request ?: return
+        Log.i(TAG, "Retrying '${current.title}' after an error")
+        play(current)
+    }
+
+    /** The error panel was dismissed: unload, and hand a connection problem to the app screens. */
+    fun dismissError() {
+        val kind = error?.kind
+        stop()
+        if (kind == FailureKind.SERVER_UNREACHABLE) _problems.tryEmit(kind)
+    }
+
+    // ---- Internals --------------------------------------------------------------------------
+
+    private fun begin(current: PlaybackRequest) {
+        startSession(current)
+        startAttempt(current)
+    }
+
+    private fun startSession(current: PlaybackRequest) {
+        tracker = current.scene?.let { scene ->
+            PlayTracker(
+                history = app.history,
+                scope = app.appScope,
+                scene = scene,
+                isPlaying = { player?.isPlaying == true },
+                spotifyPlaying = { SpotifyNowPlaying.state.value?.isPlaying == true },
+                volumePercent = { volumePercent },
+                onEnded = { _historyChanged.tryEmit(Unit) },
+            ).also { it.start() }
+        }
+    }
+
+    private fun endSession() {
+        tracker?.stop()
+        tracker = null
+    }
+
+    private fun showInfo(text: String) {
+        infoText = text
+        infoShownCount++
+    }
+
+    private fun startAttempt(current: PlaybackRequest) {
+        val next = current.newAttempt()
+        attempt = next
+        Log.i(TAG, "Starting '${current.title}' (${current.description}); ${if (next.isHls) "HLS transcode" else "direct file"}")
+        player = buildPlayer(next)
+    }
+
+    private fun releasePlayer() {
+        player?.release()
+        player = null
+        attempt?.onRelease?.invoke()
+        attempt = null
+    }
+
+    /** Sign-in expired mid-playback: unload and let the app screens refresh or re-link. */
+    private fun giveUp(kind: FailureKind) {
+        stop()
+        _problems.tryEmit(kind)
+    }
+
+    /**
+     * Ambience runs for hours, so a network blip or an expired transcode session shouldn't end
+     * it: retry with a fresh attempt (a new transcode session) a few times before showing an
+     * error. A 401 means the sign-in expired.
+     */
+    private fun onPlaybackFailed(e: PlaybackException) {
+        val kind = classify(e)
+        if (kind == FailureKind.AUTH) {
+            Log.w(TAG, "Plex rejected the media request (401); refreshing sign-in")
+            giveUp(FailureKind.AUTH)
+            return
+        }
+        consecutiveFailures++
+        if (consecutiveFailures > MAX_RETRIES) {
+            Log.e(TAG, "Giving up after $MAX_RETRIES retries: ${e.errorCodeName}")
+            statusText = null
+            overlayVisible = false
+            player?.let { p -> if (p.duration > 0) resumePositionMs = p.currentPosition }
+            releasePlayer()
+            endSession()
+            error = if (kind == FailureKind.SERVER_UNREACHABLE) {
+                PlayerError(
+                    "Lost connection to the Plex server",
+                    "The server stopped answering. Check that it's switched on and the network is working.",
+                    kind,
+                )
+            } else {
+                PlayerError("This video stopped playing", "Playback failed (${e.errorCodeName}).", kind)
+            }
+            return
+        }
+        val delayMs = 3_000L * consecutiveFailures
+        Log.w(TAG, "Playback failed (${e.errorCodeName}); retry $consecutiveFailures/$MAX_RETRIES in ${delayMs / 1000}s")
+        statusText = "Reconnecting…  ($consecutiveFailures/$MAX_RETRIES)"
+        handler.postDelayed({
+            val current = request
+            if (visible && current != null) {
+                releasePlayer()
+                startAttempt(current)
+            }
+        }, delayMs)
+    }
+
+    private fun classify(e: PlaybackException): FailureKind {
+        val http = generateSequence(e.cause) { it.cause }
+            .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+            .firstOrNull()
+        return when {
+            http?.responseCode == 401 -> FailureKind.AUTH
+            e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> FailureKind.SERVER_UNREACHABLE
+            else -> FailureKind.OTHER
+        }
+    }
+
+    private fun buildPlayer(attempt: PlaybackAttempt): ExoPlayer {
+        val renderersFactory = object : DefaultRenderersFactory(app) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
+            ): AudioSink = DefaultAudioSink.Builder(context)
+                .setAudioOutputProvider(PcmOnlyAudioOutputProvider(context))
+                .setAudioProcessors(
+                    arrayOf(
+                        TeeAudioProcessor(AudioLevelMeter("source")),
+                        // Levels to music loudness, applies the ambience volume, limits peaks.
+                        AmbienceLeveler().also {
+                            it.userGain = VolumeCurve.amplitude(volumePercent)
+                            leveler = it
+                        },
+                        TeeAudioProcessor(AudioLevelMeter("output")),
+                    ),
+                )
+                .setEnableFloatOutput(false)
+                .setEnableAudioOutputPlaybackParameters(false)
+                .build()
+        }
+
+        val trackSelector = DefaultTrackSelector(app).apply {
+            setParameters(buildUponParameters().setTunnelingEnabled(false))
+        }
+
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+
+        // Media requests carry the Plex token as a header, so it never appears in a URL or log.
+        val dataSourceFactory = OkHttpDataSource.Factory(app.http)
+            .setDefaultRequestProperties(attempt.headers)
+
+        return ExoPlayer.Builder(app, renderersFactory)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setTrackSelector(trackSelector)
+            .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ false)
+            .setHandleAudioBecomingNoisy(false)
+            .build()
+            .apply {
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setAudioOffloadPreferences(
+                        AudioOffloadPreferences.Builder()
+                            .setAudioOffloadMode(AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED)
+                            .build(),
+                    )
+                    .build()
+                addAnalyticsListener(EventLogger(TAG_EVENTS))
+                addAnalyticsListener(DiagnosticsListener)
+                addListener(object : Player.Listener {
+                    override fun onPlayerError(error: PlaybackException) = onPlaybackFailed(error)
+
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (isPlaying) {
+                            consecutiveFailures = 0
+                            statusText = null
+                        }
+                    }
+                })
+                // All volume handling is in AmbienceLeveler, before its limiter.
+                volume = 1f
+                repeatMode = Player.REPEAT_MODE_ONE
+                setMediaItem(
+                    MediaItem.Builder()
+                        .setUri(attempt.url)
+                        .apply { if (attempt.isHls) setMimeType(MimeTypes.APPLICATION_M3U8) }
+                        .build(),
+                )
+                prepare()
+                resumePositionMs?.let { seekTo(it) }
+                resumePositionMs = null
+                playWhenReady = !videoPaused
+            }
+    }
+
+    /** One-line summaries of the facts the Phase 0 test cares about. */
+    private object DiagnosticsListener : AnalyticsListener {
+        override fun onAudioTrackInitialized(
+            eventTime: AnalyticsListener.EventTime,
+            audioTrackConfig: AudioSink.AudioTrackConfig,
+        ) {
+            Log.i(
+                TAG,
+                "AudioTrack initialized: encoding=${encodingName(audioTrackConfig.encoding)} " +
+                    "sampleRate=${audioTrackConfig.sampleRate} " +
+                    "channelConfig=0x${Integer.toHexString(audioTrackConfig.channelConfig)} " +
+                    "offload=${audioTrackConfig.offload} tunneling=${audioTrackConfig.tunneling}",
+            )
+        }
+
+        override fun onAudioPositionAdvancing(
+            eventTime: AnalyticsListener.EventTime,
+            playoutStartSystemTimeMs: Long,
+        ) {
+            Log.i(TAG, "Audio position advancing (sound is being output)")
+        }
+
+        override fun onAudioUnderrun(
+            eventTime: AnalyticsListener.EventTime,
+            bufferSize: Int,
+            bufferSizeMs: Long,
+            elapsedSinceLastFeedMs: Long,
+        ) {
+            Log.w(TAG, "Audio underrun: bufferMs=$bufferSizeMs sinceLastFeedMs=$elapsedSinceLastFeedMs")
+        }
+
+        override fun onAudioSinkError(eventTime: AnalyticsListener.EventTime, audioSinkError: Exception) {
+            Log.e(TAG, "Audio sink error", audioSinkError)
+        }
+
+        override fun onTracksChanged(eventTime: AnalyticsListener.EventTime, tracks: Tracks) {
+            for (group in tracks.groups) {
+                for (i in 0 until group.length) {
+                    if (!group.isTrackSelected(i)) continue
+                    val f = group.getTrackFormat(i)
+                    when (group.type) {
+                        C.TRACK_TYPE_VIDEO -> Log.i(TAG, "Selected video: ${f.sampleMimeType} ${f.codecs} ${f.width}x${f.height} ${f.frameRate}fps")
+                        C.TRACK_TYPE_AUDIO -> Log.i(TAG, "Selected audio: ${f.sampleMimeType} ${f.codecs} ${f.channelCount}ch ${f.sampleRate}Hz lang=${f.language}")
+                    }
+                }
+                if (group.type == C.TRACK_TYPE_AUDIO && !group.isSelected) {
+                    val f = group.getTrackFormat(0)
+                    Log.i(TAG, "Unused audio track: ${f.sampleMimeType} ${f.channelCount}ch (supported here: ${group.isTrackSupported(0)})")
+                }
+            }
+        }
+
+        override fun onPositionDiscontinuity(
+            eventTime: AnalyticsListener.EventTime,
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
+                Log.i(TAG, "Looped back to the start (was at ${oldPosition.positionMs / 1000}s)")
+            }
+        }
+
+        override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
+            val name = when (state) {
+                Player.STATE_IDLE -> "IDLE"
+                Player.STATE_BUFFERING -> "BUFFERING"
+                Player.STATE_READY -> "READY"
+                Player.STATE_ENDED -> "ENDED"
+                else -> state.toString()
+            }
+            Log.i(TAG, "Playback state: $name")
+        }
+
+        override fun onIsPlayingChanged(eventTime: AnalyticsListener.EventTime, isPlaying: Boolean) {
+            Log.i(TAG, "isPlaying=$isPlaying")
+        }
+
+        override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
+            Log.e(TAG, "Player error: ${error.errorCodeName}", error)
+        }
+
+        private fun encodingName(encoding: Int): String = when (encoding) {
+            C.ENCODING_PCM_16BIT -> "PCM_16BIT"
+            C.ENCODING_PCM_FLOAT -> "PCM_FLOAT"
+            C.ENCODING_PCM_24BIT -> "PCM_24BIT"
+            C.ENCODING_PCM_32BIT -> "PCM_32BIT"
+            else -> "NON_PCM($encoding)"
+        }
+    }
+
+    private companion object {
+        const val TAG = "Underscore"
+        const val TAG_EVENTS = "Underscore-Events"
+
+        const val PREFS_NAME = "poc"
+        /** The leveled 0–150% scale (the old 0–200% "video_volume_percent" meant something else). */
+        const val KEY_VOLUME_PERCENT = "ambience_level_percent"
+        const val MAX_RETRIES = 5
+    }
+}

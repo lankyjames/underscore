@@ -25,7 +25,12 @@ import com.lankyjames.underscore.playback.DeviceCodecs
 import com.lankyjames.underscore.playback.FailureKind
 import com.lankyjames.underscore.playback.PlaybackAttempt
 import com.lankyjames.underscore.playback.PrepareResult
-import com.lankyjames.underscore.playback.PlaybackHolder
+import com.lankyjames.underscore.history.SceneUsage
+import com.lankyjames.underscore.spotify.SpotifyNowPlaying
+import com.lankyjames.underscore.weather.OpenMeteo
+import com.lankyjames.underscore.weather.WeatherNow
+import com.lankyjames.underscore.weather.WeatherPlace
+import java.util.Locale
 import com.lankyjames.underscore.playback.PlaybackRequest
 import com.lankyjames.underscore.playback.StreamPlan
 import com.lankyjames.underscore.playback.StreamPlanner
@@ -36,9 +41,6 @@ import com.lankyjames.underscore.plex.jwtExpiry
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -52,9 +54,8 @@ import java.io.IOException
 import java.time.Instant
 import java.util.UUID
 
-sealed interface UiEvent {
-    data object OpenPlayer : UiEvent
-}
+/** A short message shown over any screen; [id] changes each time so repeats show again. */
+data class Banner(val text: String, val id: Int)
 
 sealed interface UiState {
     data class Loading(val message: String) : UiState
@@ -72,6 +73,26 @@ sealed interface UiState {
         val title: String,
         val detail: String,
         val actions: List<ProblemAction> = listOf(ProblemAction.RETRY, ProblemAction.SIGN_OUT),
+    ) : UiState
+
+    /** The dashboard: where the app opens. Live parts (clock, playback, weather, recent) come from elsewhere. */
+    data class Home(
+        val serverName: String,
+        val userName: String?,
+        val libraries: List<LibrarySection>,
+        val thumbs: Thumbnails,
+    ) : UiState
+
+    data class Settings(
+        val serverName: String,
+        val userName: String?,
+        val libraryTitle: String?,
+        val weatherPlace: WeatherPlace?,
+        val spotifyAccess: Boolean,
+        val query: String = "",
+        val results: List<WeatherPlace> = emptyList(),
+        val searching: Boolean = false,
+        val searchMessage: String? = null,
     ) : UiState
 
     data class PickServer(
@@ -97,9 +118,6 @@ sealed interface UiState {
         val totalSize: Int? = null,
         val loading: Boolean = true,
         val error: String? = null,
-        /** Short-lived message after selecting an item; [bannerId] changes each time. */
-        val banner: String? = null,
-        val bannerId: Int = 0,
         /** ratingKey of the video last played from this library; the grid focuses it. */
         val lastPlayedKey: String? = null,
     ) : UiState
@@ -156,14 +174,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var current: ServerConnection? = null
     private var pms: PmsApi? = null
     private var libraries: List<LibrarySection> = emptyList()
-    /** The grid as it was when a picker opened, so Back can return to it. */
-    private var lastLibrary: UiState.Library? = null
+    /** The selected library's grid, loaded in the background so the dashboard opens at once. */
+    private var library: UiState.Library? = null
+    private var libraryJob: Job? = null
     private var playJob: Job? = null
+    private var weatherJob: Job? = null
+    private var searchJob: Job? = null
 
-    private val _events = Channel<UiEvent>(Channel.BUFFERED)
+    private val playback = (app as AmbienceApp).playback
+    private val history = (app as AmbienceApp).history
+    private val openMeteo = OpenMeteo(http)
 
-    /** One-shot actions for the activity, such as opening the player. */
-    val events: Flow<UiEvent> = _events.receiveAsFlow()
+    private val _watching = MutableStateFlow(false)
+
+    /** Full-screen video is showing (over whichever screen started playback). */
+    val watching: StateFlow<Boolean> = _watching.asStateFlow()
+
+    private val _banner = MutableStateFlow<Banner?>(null)
+    val banner: StateFlow<Banner?> = _banner.asStateFlow()
+
+    private val _recent = MutableStateFlow<List<SceneUsage>>(emptyList())
+
+    /** Recently played scenes on the current server, newest first (from play history). */
+    val recent: StateFlow<List<SceneUsage>> = _recent.asStateFlow()
+
+    private val _weather = MutableStateFlow<WeatherNow?>(null)
+    val weather: StateFlow<WeatherNow?> = _weather.asStateFlow()
 
     init {
         // Setup runs outside flowJob so a user action can never cancel it half-way.
@@ -176,6 +212,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ready.complete(Unit)
         }
         runFlow { startup() }
+        viewModelScope.launch { playback.problems.collect { handlePlayerExit(it) } }
+        viewModelScope.launch { playback.historyChanged.collect { refreshRecent() } }
     }
 
     // ---- User actions -------------------------------------------------------------------
@@ -192,7 +230,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (connection == null) {
                 _state.value = picker.copy(connectingId = null, error = unreachableMessage(server))
             } else {
-                if (server.clientIdentifier != current?.serverId) lastLibrary = null
+                if (server.clientIdentifier != current?.serverId) {
+                    library = null
+                    playback.stop()
+                }
                 store.setSelectedServerId(server.clientIdentifier)
                 openServer(connection)
             }
@@ -200,7 +241,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun changeServer() {
-        rememberLibraryView()
         runFlow {
             _state.value = UiState.Loading("Finding your Plex servers…")
             val token = authToken ?: return@runFlow startup()
@@ -210,12 +250,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshServers() = changeServer()
 
-    fun cancelServerPicker() {
-        lastLibrary?.let { _state.value = it }
-    }
+    fun cancelServerPicker() = goHome()
 
     fun changeLibrary() {
-        rememberLibraryView()
         runFlow {
             val server = pms ?: return@runFlow startup()
             _state.value = UiState.Loading("Loading libraries from ${server.connection.serverName}…")
@@ -223,26 +260,141 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun cancelLibraryPicker() {
-        lastLibrary?.let { _state.value = it }
-    }
+    fun cancelLibraryPicker() = goHome()
 
+    /** Picker choice: remember it and open its grid. */
     fun pickLibrary(key: String) {
         val section = libraries.firstOrNull { it.key == key } ?: return
-        runFlow {
-            store.setSelectedLibraryKey(key)
-            openLibrary(section)
+        viewModelScope.launch { store.setSelectedLibraryKey(key) }
+        loadLibrary(section, show = true)
+    }
+
+    /** Dashboard "Browse" card: the grid for [key] (the cached one if it's already loaded). */
+    fun openGrid(key: String) {
+        val cached = library
+        if (cached != null && cached.section.key == key) {
+            _state.value = cached
+            return
+        }
+        pickLibrary(key)
+    }
+
+    /** The dashboard. Safe to call from any screen once a server is connected. */
+    fun goHome() {
+        val server = pms ?: return
+        val connection = server.connection
+        _state.value = UiState.Home(
+            serverName = connection.serverName,
+            userName = userName,
+            libraries = libraries,
+            thumbs = Thumbnails(connection.uri, connection.serverId, connection.accessToken),
+        )
+        refreshRecent()
+        startWeather()
+    }
+
+    // ---- Full-screen playback ---------------------------------------------------------------
+
+    /** Show the loaded scene full screen. */
+    fun watch() {
+        if (playback.isActive) _watching.value = true
+    }
+
+    /** Back from full screen: the scene keeps playing behind whichever screen started it. */
+    fun leaveFullScreen() {
+        _watching.value = false
+        playback.overlayVisible = false
+    }
+
+    fun stopPlayback() {
+        playback.stop()
+        _watching.value = false
+    }
+
+    /** Dashboard Resume / Recent card: prepare [usage]'s scene and play it full screen. */
+    fun playScene(usage: SceneUsage) {
+        val server = pms ?: return
+        val scene = usage.scene
+        if (scene.serverId != server.connection.serverId) return showBanner("${scene.title} is on another server.")
+        val section = libraries.firstOrNull { it.key == scene.libraryKey } ?: library?.section
+            ?: return showBanner("Couldn't find the library for ${scene.title}.")
+        val item = PlexMetadata(ratingKey = scene.ratingKey, title = scene.title, thumb = scene.thumb)
+        val items = library?.takeIf { it.section.key == section.key && it.items.isNotEmpty() }?.items ?: listOf(item)
+        startPlaying(server, section, items, item)
+    }
+
+    // ---- Settings -----------------------------------------------------------------------------
+
+    fun openSettings() {
+        val server = pms ?: return
+        viewModelScope.launch {
+            _state.value = UiState.Settings(
+                serverName = server.connection.serverName,
+                userName = userName,
+                libraryTitle = library?.section?.title,
+                weatherPlace = store.weatherPlace(),
+                spotifyAccess = SpotifyNowPlaying.hasAccess(getApplication()),
+            )
         }
     }
 
-    /** Plays [item] from the grid: prepares it ([prepare]) and opens the player. */
+    fun searchPlaces(query: String) {
+        val settings = _state.value as? UiState.Settings ?: return
+        searchJob?.cancel()
+        if (query.trim().length < 2) {
+            _state.value = settings.copy(query = query, results = emptyList(), searching = false, searchMessage = "Type at least two letters.")
+            return
+        }
+        _state.value = settings.copy(query = query, searching = true, searchMessage = null)
+        searchJob = viewModelScope.launch {
+            val outcome = try {
+                openMeteo.search(query).let { if (it.isEmpty()) emptyList<WeatherPlace>() to "No places match \"$query\"." else it to null }
+            } catch (e: IOException) {
+                Log.w(TAG, "Place search failed: ${e.message}")
+                emptyList<WeatherPlace>() to "Couldn't reach Open-Meteo. Check the connection and try again."
+            }
+            _state.update {
+                if (it is UiState.Settings) it.copy(results = outcome.first, searching = false, searchMessage = outcome.second) else it
+            }
+        }
+    }
+
+    fun pickPlace(place: WeatherPlace) {
+        viewModelScope.launch {
+            store.setWeatherPlace(place)
+            Log.i(TAG, "Weather location set (${place.countryCode ?: "?"})")
+            _state.update { if (it is UiState.Settings) it.copy(weatherPlace = place, results = emptyList(), query = "", searchMessage = null) else it }
+            weatherJob?.cancel()
+            weatherJob = null
+            startWeather()
+        }
+    }
+
+    fun clearPlace() {
+        viewModelScope.launch {
+            store.setWeatherPlace(null)
+            weatherJob?.cancel()
+            weatherJob = null
+            _weather.value = null
+            _state.update { if (it is UiState.Settings) it.copy(weatherPlace = null) else it }
+        }
+    }
+
+    fun showComingLater(feature: String) = showBanner("$feature arrives in a later phase.")
+
+    /** Plays [item] from the grid. */
     fun play(item: PlexMetadata) {
         val server = pms ?: return
-        val library = _state.value as? UiState.Library ?: return
+        val grid = library ?: return
+        startPlaying(server, grid.section, grid.items, item)
+    }
+
+    /** Prepares [item] ([prepare]) and plays it full screen; "next" walks [items]. */
+    private fun startPlaying(server: PmsApi, section: LibrarySection, items: List<PlexMetadata>, item: PlexMetadata) {
         if (playJob?.isActive == true) return
         playJob = viewModelScope.launch {
             showBanner("Opening ${item.title}…")
-            when (val result = prepare(server, library.section, library.items, item)) {
+            when (val result = prepare(server, section, items, item)) {
                 is PrepareResult.Ready -> openPlayer(result.request)
                 is PrepareResult.Failed -> when (result.kind) {
                     FailureKind.SERVER_UNREACHABLE -> serverLost()
@@ -255,6 +407,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called when the player closed because of a problem this screen has to deal with. */
     private fun handlePlayerExit(problem: FailureKind) {
+        _watching.value = false
         when (problem) {
             FailureKind.SERVER_UNREACHABLE -> serverLost()
             FailureKind.AUTH -> authLost()
@@ -332,10 +485,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         store.setLastPlayed(server.connection.serverId, section.key, full.ratingKey)
-        _state.update {
-            if (it is UiState.Library && it.section.key == section.key) it.copy(lastPlayedKey = full.ratingKey) else it
-        }
-        lastLibrary = lastLibrary?.takeIf { it.section.key == section.key }?.copy(lastPlayedKey = full.ratingKey) ?: lastLibrary
+        updateLibrary(section.key) { it.copy(lastPlayedKey = full.ratingKey) }
         return PrepareResult.Ready(request)
     }
 
@@ -392,7 +542,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         userName = null
         current = null
         pms = null
-        lastLibrary = null
+        library = null
+        playback.stop()
+        _watching.value = false
         signIn()
     }
 
@@ -409,21 +561,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             signInPaused = false
             runFlow { signIn() }
         }
-        PlaybackHolder.exitProblem?.let {
-            PlaybackHolder.exitProblem = null
-            handlePlayerExit(it)
+        if (_state.value is UiState.Home) {
+            refreshRecent()
+            startWeather()
         }
     }
 
     /** The server stopped answering: say so, and offer to reconnect or pick another server. */
     private fun serverLost() {
-        rememberLibraryView()
         runFlow { serverUnreachable(current?.serverName ?: "your Plex server", offline = false) }
     }
 
     /** A server or plex.tv call returned 401: refresh the sign-in, or re-link if that fails. */
     private fun authLost() {
-        rememberLibraryView()
         runFlow { reauthenticate() }
     }
 
@@ -628,7 +778,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun showPicker(error: String? = null) {
-        _state.value = UiState.PickServer(servers, error = error, canCancel = lastLibrary != null)
+        _state.value = UiState.PickServer(servers, error = error, canCancel = pms != null)
     }
 
     private suspend fun openServer(connection: ServerConnection) {
@@ -639,7 +789,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = UiState.Loading("Loading libraries from ${connection.serverName}…")
         if (!loadLibraries(server)) return
         val saved = store.selectedLibraryKey()?.let { key -> libraries.firstOrNull { it.key == key } }
-        if (saved != null) openLibrary(saved) else showLibraryPicker()
+        if (saved != null) {
+            loadLibrary(saved, show = false)
+            goHome()
+        } else {
+            showLibraryPicker() // first run: pick one, then the grid; the dashboard opens from then on
+        }
+    }
+
+    /** (Re)loads [section]'s items in the background; [show] = switch to its grid now. */
+    private fun loadLibrary(section: LibrarySection, show: Boolean) {
+        libraryJob?.cancel()
+        libraryJob = viewModelScope.launch { openLibrary(section, show) }
+    }
+
+    /** Updates the cached grid (and the screen, if it's showing that grid). */
+    private fun updateLibrary(sectionKey: String, change: (UiState.Library) -> UiState.Library) {
+        val cached = library?.takeIf { it.section.key == sectionKey } ?: return
+        val updated = change(cached)
+        library = updated
+        _state.update { if (it is UiState.Library && it.section.key == sectionKey) updated else it }
     }
 
     private suspend fun loadLibraries(server: PmsApi): Boolean = try {
@@ -666,12 +835,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             serverName = server.connection.serverName,
             libraries = libraries,
             error = if (libraries.isEmpty()) "No movie or TV libraries were found on ${server.connection.serverName}." else null,
-            canCancel = lastLibrary != null,
+            canCancel = pms != null,
         )
     }
 
-    /** Shows the grid at once and fills it page by page. */
-    private suspend fun openLibrary(section: LibrarySection) {
+    /** Fills [section]'s grid page by page (shown at once when [show]). */
+    private suspend fun openLibrary(section: LibrarySection, show: Boolean) {
         val server = pms ?: return
         val connection = server.connection
         val initial = UiState.Library(
@@ -681,7 +850,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             thumbs = Thumbnails(connection.uri, connection.serverId, connection.accessToken),
             lastPlayedKey = store.lastPlayed(connection.serverId, section.key),
         )
-        _state.value = initial
+        library = initial
+        if (show) _state.value = initial
         val items = ArrayList<PlexMetadata>()
         var total: Int? = null
         var error: String? = null
@@ -697,28 +867,55 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             items += page.items
             total = page.totalSize ?: total
-            _state.update {
-                if (it is UiState.Library && it.section.key == section.key) it.copy(items = items.toList(), totalSize = total) else it
-            }
+            updateLibrary(section.key) { it.copy(items = items.toList(), totalSize = total) }
             val done = page.items.isEmpty() || (total?.let { items.size >= it } ?: (page.items.size < PAGE_SIZE))
             if (done) break
         }
         Log.i(TAG, "Library '${section.title}': ${items.size} item(s)" + (total?.let { " of $it" } ?: ""))
         logAudioCensus(section, items)
-        _state.update {
-            if (it is UiState.Library && it.section.key == section.key) it.copy(loading = false, error = error) else it
-        }
+        updateLibrary(section.key) { it.copy(loading = false, error = error) }
     }
 
     private fun openPlayer(request: PlaybackRequest) {
-        PlaybackHolder.request = request
-        _state.update { if (it is UiState.Library) it.copy(banner = null) else it }
-        _events.trySend(UiEvent.OpenPlayer)
+        _banner.value = null
+        playback.play(request)
+        _watching.value = true
     }
 
     private fun showBanner(text: String) {
-        _state.update { if (it is UiState.Library) it.copy(banner = text, bannerId = it.bannerId + 1) else it }
+        _banner.value = Banner(text, (_banner.value?.id ?: 0) + 1)
     }
+
+    private fun refreshRecent() {
+        val serverId = current?.serverId ?: return
+        viewModelScope.launch {
+            _recent.value = runCatching { history.recentScenes(12) }.getOrDefault(emptyList()).filter { it.scene.serverId == serverId }
+        }
+    }
+
+    /** Loads the weather now and every 30 minutes while the app is open (no location = no calls). */
+    private fun startWeather() {
+        if (weatherJob?.isActive == true) return
+        weatherJob = viewModelScope.launch {
+            while (true) {
+                val place = store.weatherPlace()
+                if (place == null) {
+                    _weather.value = null
+                    return@launch
+                }
+                try {
+                    _weather.value = openMeteo.current(place, fahrenheit = usesFahrenheit())
+                } catch (e: IOException) {
+                    Log.w(TAG, "Weather update failed: ${e.message}")
+                } catch (e: kotlinx.serialization.SerializationException) {
+                    Log.w(TAG, "Weather response unreadable: ${e.message}")
+                }
+                delay(WEATHER_REFRESH_MS)
+            }
+        }
+    }
+
+    private fun usesFahrenheit(): Boolean = Locale.getDefault().country in setOf("US", "LR", "MM", "BS", "BZ", "KY", "PW")
 
     private fun audioLabel(media: PlexMedia?): String {
         val codec = media?.audioCodec?.uppercase() ?: return "no audio"
@@ -767,9 +964,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun rememberLibraryView() {
-        (_state.value as? UiState.Library)?.let { lastLibrary = it.copy(banner = null) }
-    }
 
     private fun logItem(item: PlexMetadata) {
         Log.i(TAG, "Selected '${item.title}' key=${item.key} ratingKey=${item.ratingKey} type=${item.type} duration=${formatDuration(item.duration)}")
@@ -858,6 +1052,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val REFRESH_AHEAD_SECONDS = 2 * 24 * 3600L
         /** "Next video" gives up after skipping this many unplayable items in a row. */
         const val MAX_NEXT_TRIES = 10
+        const val WEATHER_REFRESH_MS = 30 * 60 * 1000L
         const val SIGN_IN_EXPIRED = "Your Plex sign-in has expired or was revoked. Link this device again to keep watching."
     }
 }

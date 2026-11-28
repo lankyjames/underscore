@@ -11,6 +11,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import com.lankyjames.underscore.weather.WeatherPlace
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.util.Base64
@@ -61,6 +63,12 @@ class AppStore(context: Context) {
 
     suspend fun setSelectedLibraryKey(key: String?) = write(LIBRARY_KEY, key)
 
+    /** Weather location chosen in Settings (Open-Meteo geocoding result), or null. */
+    suspend fun weatherPlace(): WeatherPlace? =
+        read(WEATHER_PLACE)?.let { runCatching { Json.decodeFromString<WeatherPlace>(it) }.getOrNull() }
+
+    suspend fun setWeatherPlace(place: WeatherPlace?) = write(WEATHER_PLACE, place?.let { Json.encodeToString(it) })
+
     /** The last video played from one library on one server (its ratingKey). */
     suspend fun lastPlayed(serverId: String, libraryKey: String): String? = read(lastPlayedKey(serverId, libraryKey))
 
@@ -81,6 +89,7 @@ class AppStore(context: Context) {
         val AUTH_TOKEN = stringPreferencesKey("plex_auth_token_enc")
         val SERVER_ID = stringPreferencesKey("plex_server_id")
         val LIBRARY_KEY = stringPreferencesKey("plex_library_key")
+        val WEATHER_PLACE = stringPreferencesKey("weather_place")
     }
 }
 
