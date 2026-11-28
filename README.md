@@ -17,7 +17,7 @@ The Plex app can't do this: it takes Android's audio focus and pauses whenever S
 2. The first time, sign in: go to **plex.tv/link** on your phone and enter the code on screen (or scan the QR code). Then pick your server and library. The app remembers all three.
 3. From then on the app opens to the **dashboard**:
    - **Header:** clock, date and weather.
-   - **Hero:** your current or last scene, with **Resume** focused, so one OK press brings it back.
+   - **Hero:** your current or last scene, with **Resume** focused, so one OK press brings it back. Beside it, what Spotify is playing (album art, track, artist) with previous / play-pause / next buttons.
    - **Recent ambience:** the scenes you've played lately.
    - **Browse:** one card per library, opening its grid.
 4. Pick a scene. It plays full screen and loops. Start music in Spotify (on the TV or from your phone via Spotify Connect) and both play together.
@@ -26,7 +26,7 @@ The Plex app can't do this: it takes Android's audio focus and pauses whenever S
 **Settings** (top right of the dashboard):
 - **Plex:** server and library.
 - **Weather location:** a town search by Open-Meteo. Press OK on the box to type. Only the place you pick is ever sent; there's no IP-based lookup.
-- **Spotify access:** status.
+- **Spotify:** access status (with the one-time grant command if it's missing) and the **Spotify caption during playback** switch.
 - **Sign out.**
 
 **Remote, during full-screen playback**
@@ -34,10 +34,12 @@ The Plex app can't do this: it takes Android's audio focus and pauses whenever S
 | Button | What it does |
 |---|---|
 | Up / Down | Ambience volume, 5% steps, 0–150%. Each video is automatically leveled to the loudness Spotify uses for music, so **100% ≈ music loudness**. Above 100% adds up to +6 dB, with a limiter so crackles never distort. Saved between sessions. |
-| OK / center | Shows the overlay: progress, volume slider (Left/Right), and video controls: back 30 s, pause/play, forward 30 s, next video, dashboard. It hides after 6 seconds without a button press. |
+| OK / center | Shows the overlay: progress, volume slider (Left/Right), and video controls: back 30 s, pause/play, forward 30 s, next video, the Spotify caption switch (music note), dashboard. It hides after 6 seconds without a button press. |
 | Back | Hides the overlay, or leaves full screen. The scene keeps playing behind the screen you started it from (dashboard or grid). |
 | Play / pause | Controls **Spotify**, not the video. That's deliberate: the app has no media session. |
 | TV volume keys | Change the TV's volume, so both sounds change. |
+
+While a scene plays full screen, the bottom-left corner shows what Spotify is playing (art, track, artist). A paused track shows "Paused" and fades away after 10 seconds. It moves by a few pixels every 3 minutes so it never burns into an OLED screen. Switch it off in the overlay or in Settings.
 
 Back on the dashboard leaves the app, which stops the scene. Pressing Home and coming back picks the scene up where it was. The library grid opens on the video you played last.
 

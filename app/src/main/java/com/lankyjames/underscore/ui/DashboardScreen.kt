@@ -18,7 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
@@ -31,6 +35,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import com.lankyjames.underscore.spotify.NowPlaying
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -60,8 +68,8 @@ private val CardShape = RoundedCornerShape(12.dp)
 private val PanelShape = RoundedCornerShape(16.dp)
 
 /**
- * The dashboard: header (clock, date, weather, sleep timer, settings), the Now Playing hero,
- * Recent ambience and Browse rows. Drawn over the playing scene (dimmed) when one is loaded,
+ * The dashboard: header (clock, date, weather, sleep timer, settings), the Now Playing hero
+ * (scene and Spotify), Recent ambience and Browse rows. Drawn over the playing scene (dimmed) when one is loaded,
  * otherwise over Pine. Focus starts on the hero's main button.
  */
 @Composable
@@ -76,6 +84,8 @@ fun DashboardScreen(
     onOpenLibrary: (String) -> Unit,
     onSettings: () -> Unit,
     onSleepTimer: () -> Unit,
+    nowPlaying: NowPlaying?,
+    spotifyAccess: Boolean,
 ) {
     val heroButton = remember { FocusRequester() }
     val active = playback.isActive
@@ -95,12 +105,18 @@ fun DashboardScreen(
         // Fixed header; the rows below scroll under it.
         Header(weather = weather, onSleepTimer = onSleepTimer, onSettings = onSettings, modifier = Modifier.padding(horizontal = 48.dp))
         Spacer(Modifier.height(16.dp))
+        // Compose's TV default scrolls every focused item to ~30% down the screen, which tucks
+        // the hero under the header on launch. Vertically, scroll only as far as needed; the
+        // rows inside keep the TV behavior.
+        val rowSpec = LocalBringIntoViewSpec.current
+        CompositionLocalProvider(LocalBringIntoViewSpec provides MinimalScroll) {
         Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 36.dp, end = 36.dp, top = 4.dp, bottom = 27.dp),
         ) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
         Hero(
             modifier = Modifier.padding(horizontal = 12.dp),
             state = state,
@@ -108,6 +124,8 @@ fun DashboardScreen(
             last = recent.firstOrNull(),
             panel = panel,
             focus = heroButton,
+            nowPlaying = nowPlaying,
+            spotifyAccess = spotifyAccess,
             onWatch = onWatch,
             onStop = onStop,
             onPlayScene = onPlayScene,
@@ -158,6 +176,23 @@ fun DashboardScreen(
             modifier = Modifier.padding(horizontal = 12.dp),
         )
         }
+        }
+        }
+    }
+}
+
+/** Scrolls just enough to show the focused item, plus a margin for its focus scale. */
+@OptIn(ExperimentalFoundationApi::class)
+private val MinimalScroll = object : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val margin = 24f
+        val start = offset - margin
+        val end = offset + size + margin
+        return when {
+            start < 0f -> start
+            end > containerSize -> minOf(end - containerSize, start)
+            else -> 0f
+        }
     }
 }
 
@@ -206,6 +241,11 @@ private fun Header(weather: WeatherNow?, onSleepTimer: () -> Unit, onSettings: (
     }
 }
 
+/**
+ * The Now Playing hero: the scene (thumbnail, title, Watch / Next video / Stop, or Resume)
+ * beside Spotify's track. The two button rows sit level at the bottom so Left/Right moves
+ * between them; the whole hero is one D-pad row.
+ */
 @Composable
 private fun Hero(
     modifier: Modifier = Modifier,
@@ -214,6 +254,8 @@ private fun Hero(
     last: SceneUsage?,
     panel: Color,
     focus: FocusRequester,
+    nowPlaying: NowPlaying?,
+    spotifyAccess: Boolean,
     onWatch: () -> Unit,
     onStop: () -> Unit,
     onPlayScene: (SceneUsage) -> Unit,
@@ -222,35 +264,46 @@ private fun Hero(
     val request = playback.request
     val error = playback.error
     val thumbPath = request?.scene?.thumb ?: last?.scene?.thumb
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(210.dp)
-            .background(panel, PanelShape)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PlexThumb(
-            path = thumbPath,
-            thumbs = state.thumbs,
-            width = 640,
-            height = 360,
-            modifier = Modifier.fillMaxHeight().aspectRatio(16f / 9f).background(AmbienceTokens.Placeholder, CardShape),
-        )
-        Spacer(Modifier.width(28.dp))
-        Column(Modifier.weight(1f)) {
-            val (label, title, detail) = when {
-                request != null && error != null -> Triple("Playback stopped", request.title, error.title)
-                request != null -> Triple(if (playback.videoPaused) "Paused" else "Now playing", request.title, request.description)
-                last != null -> Triple("Last played", last.scene.title, "${played(last.seconds)} played")
-                else -> Triple("Nothing playing yet", "Pick a scene to start", "Browse a library below")
+    val scope = rememberCoroutineScope()
+    Row(modifier.fillMaxWidth().height(212.dp).dpadRow(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .background(panel, PanelShape)
+                .padding(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PlexThumb(
+                    path = thumbPath,
+                    thumbs = state.thumbs,
+                    width = 400,
+                    height = 224,
+                    modifier = Modifier.height(112.dp).aspectRatio(16f / 9f).clip(CardShape),
+                )
+                Spacer(Modifier.width(20.dp))
+                Column(Modifier.weight(1f)) {
+                    val (label, title, detail) = when {
+                        request != null && error != null -> Triple("Playback stopped", request.title, error.title)
+                        request != null -> Triple(if (playback.videoPaused) "Paused" else "Now playing", request.title, request.description)
+                        last != null -> Triple("Last played", last.scene.title, "${played(last.seconds)} played")
+                        else -> Triple("Nothing playing yet", "Pick a scene to start", "Browse a library below")
+                    }
+                    Text(label.uppercase(), style = MaterialTheme.typography.labelLarge, color = AmbienceTokens.Highlight)
+                    Spacer(Modifier.height(4.dp))
+                    Text(title, style = MaterialTheme.typography.headlineSmall, color = AmbiencePalette.Linen, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val busy = playback.busyText
+                    Text(
+                        busy ?: detail,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (busy != null) AmbienceTokens.StatusText else AmbienceTokens.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            Text(label.uppercase(), style = MaterialTheme.typography.labelLarge, color = AmbienceTokens.Highlight)
-            Spacer(Modifier.height(4.dp))
-            Text(title, style = MaterialTheme.typography.headlineMedium, color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detail, style = MaterialTheme.typography.bodyLarge, color = AmbienceTokens.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.dpadRow()) {
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val main = Modifier.focusRequester(focus)
                 when {
                     request != null && error != null -> {
@@ -270,11 +323,14 @@ private fun Hero(
                     else -> Unit
                 }
             }
-            playback.busyText?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = AmbienceTokens.StatusText)
-            }
         }
+        SpotifyPanel(
+            nowPlaying = nowPlaying,
+            access = spotifyAccess,
+            panel = panel,
+            onControlsGone = { scope.launch { focusWhenReady(focus) } },
+            modifier = Modifier.width(340.dp),
+        )
     }
 }
 

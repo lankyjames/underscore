@@ -11,6 +11,8 @@ import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.util.Log
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +26,14 @@ data class NowPlaying(
     val art: Bitmap?,
     val isPlaying: Boolean,
     val canSkip: Boolean,
-)
+    val canSkipBack: Boolean = false,
+) {
+    /** The album art for Compose (a wrapper, no copy). */
+    val artImage: ImageBitmap? by lazy { art?.asImageBitmap() }
+
+    /** Spotify has a track loaded (a session with no track, e.g. just opened, has no title). */
+    val hasTrack: Boolean get() = !title.isNullOrBlank()
+}
 
 /**
  * Spotify "Level 1": reads the Spotify TV app's media session and sends play/pause/skip to it.
@@ -42,11 +51,19 @@ object SpotifyNowPlaying {
     const val SPOTIFY_PACKAGE = "com.spotify.tv.android"
 
     private val _state = MutableStateFlow<NowPlaying?>(null)
+
+    /** Spotify's session, or null when Spotify isn't running (or access isn't granted). */
     val state: StateFlow<NowPlaying?> = _state.asStateFlow()
+
+    private val _access = MutableStateFlow(false)
+
+    /** Notification-listener access, which is what lets us see Spotify's session. */
+    val access: StateFlow<Boolean> = _access.asStateFlow()
 
     private val handler = Handler(Looper.getMainLooper())
     private var sessionManager: MediaSessionManager? = null
     private var controller: MediaController? = null
+    private var metadata: MediaMetadata? = null
     private var started = false
 
     fun hasAccess(context: Context): Boolean =
@@ -54,9 +71,10 @@ object SpotifyNowPlaying {
 
     /** Starts watching sessions if access is granted; safe to call again (e.g. once granted). */
     fun start(context: Context) {
-        if (started) return
         val app = context.applicationContext
-        if (!hasAccess(app)) {
+        _access.value = hasAccess(app)
+        if (started) return
+        if (!_access.value) {
             Log.i(TAG, "Spotify now-playing: no notification-listener access yet")
             return
         }
@@ -76,7 +94,7 @@ object SpotifyNowPlaying {
 
     fun playPause() {
         val c = controller ?: return
-        if (c.playbackState?.state == PlaybackState.STATE_PLAYING) c.transportControls.pause() else c.transportControls.play()
+        if (c.playbackState?.state.isPlayingLike()) c.transportControls.pause() else c.transportControls.play()
     }
 
     fun pause() = controller?.transportControls?.pause()
@@ -90,6 +108,7 @@ object SpotifyNowPlaying {
         if (spotify?.sessionToken == controller?.sessionToken) return
         controller?.unregisterCallback(callback)
         controller = spotify
+        metadata = spotify?.metadata
         if (spotify == null) {
             Log.i(TAG, "Spotify now-playing: no Spotify session (${sessions?.joinToString { it.packageName } ?: "none"})")
             _state.value = null
@@ -97,17 +116,24 @@ object SpotifyNowPlaying {
         }
         Log.i(TAG, "Spotify now-playing: found Spotify's session")
         spotify.registerCallback(callback, handler)
-        publish(spotify.metadata, spotify.playbackState)
+        publish(metadata, spotify.playbackState)
     }
 
     private val callback = object : MediaController.Callback() {
-        override fun onMetadataChanged(metadata: MediaMetadata?) = publish(metadata, controller?.playbackState)
+        override fun onMetadataChanged(metadata: MediaMetadata?) {
+            this@SpotifyNowPlaying.metadata = metadata
+            publish(metadata, controller?.playbackState)
+        }
 
-        override fun onPlaybackStateChanged(state: PlaybackState?) = publish(controller?.metadata, state)
+        // Reuses the last metadata: asking the controller again would copy the art bitmap
+        // across processes on every play/pause.
+        override fun onPlaybackStateChanged(state: PlaybackState?) = publish(metadata, state)
 
         override fun onSessionDestroyed() {
             Log.i(TAG, "Spotify now-playing: session ended")
+            controller?.unregisterCallback(this)
             controller = null
+            metadata = null
             _state.value = null
         }
     }
@@ -120,8 +146,9 @@ object SpotifyNowPlaying {
             art = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
                 ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
                 ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON),
-            isPlaying = playback?.state == PlaybackState.STATE_PLAYING,
+            isPlaying = playback?.state.isPlayingLike(),
             canSkip = ((playback?.actions ?: 0L) and PlaybackState.ACTION_SKIP_TO_NEXT) != 0L,
+            canSkipBack = ((playback?.actions ?: 0L) and PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0L,
         )
         val previous = _state.value
         _state.value = next
@@ -136,6 +163,21 @@ object SpotifyNowPlaying {
             )
         }
     }
+}
+
+/**
+ * Playing, or briefly buffering/skipping between tracks: counted as playing so the card's
+ * play/pause button doesn't flicker on every track change.
+ */
+private fun Int?.isPlayingLike(): Boolean = when (this) {
+    PlaybackState.STATE_PLAYING,
+    PlaybackState.STATE_BUFFERING,
+    PlaybackState.STATE_CONNECTING,
+    PlaybackState.STATE_SKIPPING_TO_NEXT,
+    PlaybackState.STATE_SKIPPING_TO_PREVIOUS,
+    PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM,
+    -> true
+    else -> false
 }
 
 /**

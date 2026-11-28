@@ -9,14 +9,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lankyjames.underscore.playback.AmbiencePlayback
+import com.lankyjames.underscore.spotify.NowPlaying
 
 /**
- * Everything drawn over full-screen video: title card, status, quick-volume toast, the
- * OK/center overlay, and the error panel. Back hides the overlay first; otherwise it leaves
+ * Everything drawn over full-screen video: title card, status, the Spotify caption,
+ * quick-volume toast, the OK/center overlay, and the error panel. Back hides the overlay first; otherwise it leaves
  * full screen (the scene keeps playing) or, with an error showing, closes the scene.
  */
 @Composable
-fun PlaybackLayer(playback: AmbiencePlayback, onLeaveFullScreen: () -> Unit) {
+fun PlaybackLayer(
+    playback: AmbiencePlayback,
+    nowPlaying: NowPlaying?,
+    spotifyAccess: Boolean,
+    onLeaveFullScreen: () -> Unit,
+) {
     val error = playback.error
     BackHandler(enabled = error == null && !playback.overlayVisible) { onLeaveFullScreen() }
     BackHandler(enabled = error == null && playback.overlayVisible) { playback.overlayVisible = false }
@@ -35,11 +41,17 @@ fun PlaybackLayer(playback: AmbiencePlayback, onLeaveFullScreen: () -> Unit) {
             playback.statusText ?: if (playback.videoPaused && !playback.overlayVisible) "Video paused  ·  OK for controls" else null,
             Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 40.dp),
         )
+        // Bottom-left Spotify caption (switchable). Hidden under the overlay and error panel.
+        val caption = spotifyAccess && playback.spotifyCaption && nowPlaying?.hasTrack == true
+        if (!playback.overlayVisible && error == null && playback.spotifyCaption) {
+            SpotifyCaption(nowPlaying, Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 40.dp))
+        }
         if (!playback.overlayVisible) {
             VolumeToast(
                 percent = playback.volumePercent,
                 changeCount = playback.volumeChangeCount,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp),
+                // Above the caption when it's showing, so the two never overlap.
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (caption) 140.dp else 48.dp),
             )
         }
         val request = playback.request
@@ -52,6 +64,8 @@ fun PlaybackLayer(playback: AmbiencePlayback, onLeaveFullScreen: () -> Unit) {
                 volumePercent = playback.volumePercent,
                 busyText = playback.busyText,
                 hasNext = request.next != null,
+                captionOn = if (spotifyAccess) playback.spotifyCaption else null,
+                onToggleCaption = playback::toggleSpotifyCaption,
                 onVolumeStep = { playback.setVolume(playback.volumePercent + it) },
                 onTogglePause = playback::togglePause,
                 onSeekBy = playback::seekBy,

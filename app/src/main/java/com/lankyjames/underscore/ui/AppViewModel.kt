@@ -26,7 +26,6 @@ import com.lankyjames.underscore.playback.FailureKind
 import com.lankyjames.underscore.playback.PlaybackAttempt
 import com.lankyjames.underscore.playback.PrepareResult
 import com.lankyjames.underscore.history.SceneUsage
-import com.lankyjames.underscore.spotify.SpotifyNowPlaying
 import com.lankyjames.underscore.weather.OpenMeteo
 import com.lankyjames.underscore.weather.WeatherNow
 import com.lankyjames.underscore.weather.WeatherPlace
@@ -88,7 +87,6 @@ sealed interface UiState {
         val userName: String?,
         val libraryTitle: String?,
         val weatherPlace: WeatherPlace?,
-        val spotifyAccess: Boolean,
         val query: String = "",
         val results: List<WeatherPlace> = emptyList(),
         val searching: Boolean = false,
@@ -333,7 +331,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 userName = userName,
                 libraryTitle = library?.section?.title,
                 weatherPlace = store.weatherPlace(),
-                spotifyAccess = SpotifyNowPlaying.hasAccess(getApplication()),
             )
         }
     }

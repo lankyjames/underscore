@@ -53,13 +53,15 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
+import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import com.lankyjames.underscore.BuildConfig
+import com.lankyjames.underscore.spotify.NowPlaying
 
 private const val GRANT_COMMAND =
     "adb shell cmd notification allow_listener com.lankyjames.underscore/com.lankyjames.underscore.spotify.NowPlayingListener"
 
-/** Settings: server, library, weather location (Open-Meteo search), Spotify access, sign out. */
+/** Settings: server, library, weather location (Open-Meteo search), Spotify access and caption, sign out. */
 @Composable
 fun SettingsScreen(
     state: UiState.Settings,
@@ -68,6 +70,10 @@ fun SettingsScreen(
     onSearch: (String) -> Unit,
     onPickPlace: (com.lankyjames.underscore.weather.WeatherPlace) -> Unit,
     onClearPlace: () -> Unit,
+    spotifyAccess: Boolean,
+    nowPlaying: NowPlaying?,
+    captionOn: Boolean,
+    onToggleCaption: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
@@ -153,13 +159,24 @@ fun SettingsScreen(
                 headlineContent = { Text("Now playing access") },
                 supportingContent = {
                     Text(
-                        if (state.spotifyAccess) {
-                            "Granted: Underscore can show and control what Spotify is playing."
-                        } else {
-                            "Not granted. The Shield has no setting for it; run this from your computer once:\n$GRANT_COMMAND"
+                        when {
+                            !spotifyAccess ->
+                                "Not granted. The Shield has no setting for it; run this from your computer once:\n$GRANT_COMMAND"
+                            nowPlaying?.hasTrack == true ->
+                                "Granted. Spotify: ${nowPlaying.title}${nowPlaying.artist?.let { " by $it" } ?: ""}" +
+                                    if (nowPlaying.isPlaying) "" else " (paused)"
+                            else -> "Granted. Spotify isn't playing anything right now."
                         },
                     )
                 },
+            )
+            ListItem(
+                selected = false,
+                onClick = onToggleCaption,
+                enabled = spotifyAccess,
+                headlineContent = { Text("Spotify caption during playback") },
+                supportingContent = { Text("The track, artist and album art in the bottom-left corner of full-screen video.") },
+                trailingContent = { Switch(checked = captionOn && spotifyAccess, onCheckedChange = null) },
             )
 
             SectionTitle("Account")

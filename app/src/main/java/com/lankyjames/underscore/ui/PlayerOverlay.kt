@@ -80,6 +80,9 @@ fun PlaybackOverlay(
     volumePercent: Int,
     busyText: String?,
     hasNext: Boolean,
+    /** The Spotify caption switch: on, off, or null to leave the button out (no access). */
+    captionOn: Boolean?,
+    onToggleCaption: () -> Unit,
     onVolumeStep: (Int) -> Unit,
     onTogglePause: () -> Unit,
     onSeekBy: (Long) -> Unit,
@@ -126,7 +129,7 @@ fun PlaybackOverlay(
         )
         Spacer(Modifier.height(16.dp))
         Spacer(Modifier.height(6.dp))
-        // Transport controls centered; "back to library" set apart on the right.
+        // Transport controls centered; the caption switch and "Dashboard" set apart on the right.
         Box(Modifier.fillMaxWidth()) {
             val track = { name: String -> Modifier.onFocusChanged { if (it.isFocused) focusedName = name } }
             Row(
@@ -138,7 +141,10 @@ fun PlaybackOverlay(
                     SeekGlyph(forward = false, tint = tint)
                 }
                 SymbolButton(
-                    onClick = onTogglePause,
+                    onClick = {
+                        onTogglePause()
+                        focusedName = if (paused) "Pause video" else "Play video"
+                    },
                     large = true,
                     modifier = Modifier.focusRequester(playPause).then(track(if (paused) "Play video" else "Pause video")),
                 ) { tint ->
@@ -159,11 +165,30 @@ fun PlaybackOverlay(
                     }
                 }
             }
-            SymbolButton(
-                onClick = onBackToLibrary,
-                modifier = Modifier.align(Alignment.CenterEnd).then(track("Dashboard")),
-            ) { tint ->
-                Icon(PlayerIcons.Library, contentDescription = "Dashboard", tint = tint, modifier = Modifier.size(24.dp))
+            Row(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (captionOn != null) {
+                    val name = if (captionOn) "Spotify caption: on" else "Spotify caption: off"
+                    // The hint line only updates on focus changes, so update it on press too.
+                    val click = {
+                        onToggleCaption()
+                        focusedName = if (captionOn) "Spotify caption: off" else "Spotify caption: on"
+                    }
+                    SymbolButton(onClick = click, modifier = track(name)) { tint ->
+                        Icon(
+                            if (captionOn) PlayerIcons.MusicNote else PlayerIcons.MusicOff,
+                            contentDescription = name,
+                            tint = tint,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+                SymbolButton(onClick = onBackToLibrary, modifier = track("Dashboard")) { tint ->
+                    Icon(PlayerIcons.Library, contentDescription = "Dashboard", tint = tint, modifier = Modifier.size(24.dp))
+                }
             }
         }
         Spacer(Modifier.height(10.dp))

@@ -27,6 +27,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import com.lankyjames.underscore.playback.VolumeCurve
+import com.lankyjames.underscore.spotify.NowPlaying
+import com.lankyjames.underscore.spotify.SpotifyNowPlaying
 import com.lankyjames.underscore.ui.AmbiencePalette
 import com.lankyjames.underscore.ui.AmbienceTheme
 import com.lankyjames.underscore.ui.AppViewModel
@@ -67,6 +69,8 @@ class MainActivity : ComponentActivity() {
                 val banner by viewModel.banner.collectAsStateWithLifecycle()
                 val recent by viewModel.recent.collectAsStateWithLifecycle()
                 val weather by viewModel.weather.collectAsStateWithLifecycle()
+                val nowPlaying by SpotifyNowPlaying.state.collectAsStateWithLifecycle()
+                val spotifyAccess by SpotifyNowPlaying.access.collectAsStateWithLifecycle()
                 val active = playback.isActive
 
                 // Each screen starts with clean focus: otherwise the button that had focus on the
@@ -85,7 +89,7 @@ class MainActivity : ComponentActivity() {
                     if (active) ContentFrame(player = playback.player, modifier = Modifier.fillMaxSize())
 
                     if (watching && active) {
-                        PlaybackLayer(playback, onLeaveFullScreen = viewModel::leaveFullScreen)
+                        PlaybackLayer(playback, nowPlaying, spotifyAccess, onLeaveFullScreen = viewModel::leaveFullScreen)
                     } else {
                         val overVideo = active && state is UiState.Home
                         Surface(
@@ -94,7 +98,7 @@ class MainActivity : ComponentActivity() {
                                 containerColor = if (overVideo) AmbiencePalette.Scrim.copy(alpha = 0.6f) else MaterialTheme.colorScheme.background,
                             ),
                         ) {
-                            Screen(state, recent, weather)
+                            Screen(state, recent, weather, nowPlaying, spotifyAccess)
                         }
                     }
 
@@ -111,6 +115,8 @@ class MainActivity : ComponentActivity() {
         state: UiState,
         recent: List<com.lankyjames.underscore.history.SceneUsage>,
         weather: com.lankyjames.underscore.weather.WeatherNow?,
+        nowPlaying: NowPlaying?,
+        spotifyAccess: Boolean,
     ) {
         when (state) {
             is UiState.Loading -> LoadingScreen(state)
@@ -133,6 +139,8 @@ class MainActivity : ComponentActivity() {
                 onOpenLibrary = viewModel::openGrid,
                 onSettings = viewModel::openSettings,
                 onSleepTimer = { viewModel.showComingLater("The sleep timer") },
+                nowPlaying = nowPlaying,
+                spotifyAccess = spotifyAccess,
             )
             is UiState.Settings -> {
                 BackHandler { viewModel.goHome() }
@@ -143,6 +151,10 @@ class MainActivity : ComponentActivity() {
                     onSearch = viewModel::searchPlaces,
                     onPickPlace = viewModel::pickPlace,
                     onClearPlace = viewModel::clearPlace,
+                    spotifyAccess = spotifyAccess,
+                    nowPlaying = nowPlaying,
+                    captionOn = playback.spotifyCaption,
+                    onToggleCaption = playback::toggleSpotifyCaption,
                     onSignOut = viewModel::signOut,
                 )
             }
@@ -211,6 +223,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        SpotifyNowPlaying.start(this) // picks up access granted while the app was away
         viewModel.onAppVisible()
         playback.onAppVisible()
     }

@@ -99,6 +99,10 @@ class AmbiencePlayback(private val app: AmbienceApp) {
     var infoShownCount by mutableIntStateOf(0)
         private set
 
+    /** Show the Spotify now-playing caption in the bottom-left during full-screen playback. */
+    var spotifyCaption by mutableStateOf(true)
+        private set
+
     /** Incremented on every volume change so the quick-volume toast restarts its timer. */
     var volumeChangeCount by mutableIntStateOf(0)
         private set
@@ -129,6 +133,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
 
     init {
         volumePercent = VolumeCurve.clamp(prefs.getInt(KEY_VOLUME_PERCENT, VolumeCurve.DEFAULT_PERCENT))
+        spotifyCaption = prefs.getBoolean(KEY_SPOTIFY_CAPTION, true)
     }
 
     // ---- Commands ---------------------------------------------------------------------------
@@ -183,6 +188,12 @@ class AmbiencePlayback(private val app: AmbienceApp) {
             consecutiveFailures = 0
             begin(current)
         }
+    }
+
+    fun toggleSpotifyCaption() {
+        spotifyCaption = !spotifyCaption
+        prefs.edit { putBoolean(KEY_SPOTIFY_CAPTION, spotifyCaption) }
+        Log.i(TAG, "Spotify caption ${if (spotifyCaption) "on" else "off"}")
     }
 
     fun setVolume(percent: Int) {
@@ -530,6 +541,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         const val PREFS_NAME = "poc"
         /** The leveled 0–150% scale (the old 0–200% "video_volume_percent" meant something else). */
         const val KEY_VOLUME_PERCENT = "ambience_level_percent"
+        const val KEY_SPOTIFY_CAPTION = "spotify_caption"
         const val MAX_RETRIES = 5
     }
 }
