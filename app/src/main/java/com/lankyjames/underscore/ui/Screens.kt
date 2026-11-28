@@ -1,4 +1,4 @@
-package com.example.ambience.ui
+package com.lankyjames.underscore.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -36,7 +36,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
-import com.example.ambience.plex.PlexResource
+import com.lankyjames.underscore.plex.PlexResource
 import kotlinx.coroutines.delay
 
 private val PlexAccent = Color(0xFFE5A00D)
@@ -139,7 +139,7 @@ fun ServerPickerScreen(
     Column(Modifier.fillMaxSize().then(ScreenPadding)) {
         Text("Choose a Plex server", style = MaterialTheme.typography.displaySmall)
         Spacer(Modifier.height(8.dp))
-        Text("Ambience Player will play your videos from this server.", style = MaterialTheme.typography.bodyLarge)
+        Text("Underscore will play your videos from this server.", style = MaterialTheme.typography.bodyLarge)
         state.error?.let {
             Spacer(Modifier.height(16.dp))
             Text(it, style = MaterialTheme.typography.titleMedium, color = ErrorText)

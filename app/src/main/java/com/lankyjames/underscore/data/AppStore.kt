@@ -1,4 +1,4 @@
-package com.example.ambience.data
+package com.lankyjames.underscore.data
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
@@ -102,10 +102,10 @@ private class TokenCipher {
         }
         String(cipher.doFinal(bytes, IV_SIZE, bytes.size - IV_SIZE))
     } catch (e: GeneralSecurityException) {
-        Log.w("Ambience", "Stored Plex token could not be decrypted; signing in again", e)
+        Log.w("Underscore", "Stored Plex token could not be decrypted; signing in again", e)
         null
     } catch (e: IllegalArgumentException) {
-        Log.w("Ambience", "Stored Plex token is malformed; signing in again")
+        Log.w("Underscore", "Stored Plex token is malformed; signing in again")
         null
     }
 

@@ -19,6 +19,8 @@ Running record of where the project stands. Update at the end of every phase.
 
 ## Decisions so far
 
+- **Name: Underscore** (in film, the music under a scene; here the scene sits under your music). Application ID and package `com.lankyjames.underscore`. The repo is still `AmbienceApp`, and the docs' titles still say Ambience Player.
+
 - **No Plex plugin.** Plex's plugin framework has been deprecated since 2018, and plugins ran server-side anyway, so they couldn't mix audio on the TV.
 - **Own player instead of the Plex app.** The Plex Android TV app takes audio focus and pauses when it loses it, so it can't play alongside Spotify. Our player uses ExoPlayer with `handleAudioFocus = false` and never reacts to focus changes.
 - **Audio decoded to PCM on the Shield, no passthrough.** Bitstream passthrough to a receiver can't be mixed with Spotify. Undecodable audio gets transcoded to stereo AAC by the Plex server.
@@ -60,13 +62,14 @@ Running record of where the project stands. Update at the end of every phase.
 
 - **Spotify "now playing" overlay (requested).** An option to show Spotify's album art, song title and artist in the bottom-left during playback, switched on or off by you. Spotify's TV app does publish an active MediaSession with this metadata (checked with `dumpsys media_session`). Likely approach: read Spotify's own MediaSession with `MediaSessionManager.getActiveSessions()`, which needs a `NotificationListenerService` granted notification access. The Shield has no settings screen for that, so it would be granted once over adb (`cmd notification allow_listener`). Reading another app's session doesn't create one of ours, so requirement 4 still holds. Fallback: Spotify Web API "currently playing" (needs OAuth). Check feasibility before building.
 
-- `applicationId` is still the placeholder `com.example.ambience`. Changing it installs a separate app, so you'd sign in again once. Pick it before you rely on the app day to day.
 - **Nice to have, not planned:** browse TV Shows like Plex does (show → season → episode) instead of a flat episode list. Low priority: the ambience videos are in Other Videos, which has no shows or seasons.
 - "Sign out" hasn't been exercised on the Shield yet (it forces a re-link). Try it once; it should show a fresh code.
 
 - **Home screen / dashboard (requested).** A start screen for the app instead of opening straight into the grid. Not designed yet; it could hold the last-played video, favourite ambience videos, libraries and settings (e.g. the Spotify overlay toggle).
 
 ## Log
+
+- **2026-11-27** — Renamed the app **Underscore** (application ID and Kotlin package `com.lankyjames.underscore`, Plex product name, log tags `Underscore`/`Underscore-Events`, banner). Installed as a new app; the old `com.example.ambience` is uninstalled, so signing in again was needed.
 
 - **2026-11-27** — Volume rework: Spotify at 40% still drowned the video at 200%. Added BS.1770 loudness leveling to −14 LUFS with a look-ahead limiter; the volume is now 0–150% where 100% = music loudness. Verified on the Shield via logs; user is happy with the levels for now and will judge over a few days of use.
 

@@ -1,6 +1,6 @@
-# Ambience Player
+# Underscore
 
-An Android TV app for the NVIDIA Shield that loops ambience videos (rain, fireplace, nature scenes) from a Plex server **with their sound on**, while Spotify plays music over the top.
+*Ambience under your music.* An Android TV app for the NVIDIA Shield that loops ambience videos (rain, fireplace, nature scenes) from a Plex server **with their sound on**, while Spotify plays music over the top.
 
 The Plex app can't do this: it takes Android's audio focus and pauses whenever Spotify takes it back. This app plays video without ever requesting audio focus, so the two sounds mix.
 
@@ -13,7 +13,7 @@ The Plex app can't do this: it takes Android's audio focus and pauses whenever S
 
 ## Using it
 
-1. Open **Ambience Player** from the Shield's home screen (Apps row or "See all apps").
+1. Open **Underscore** from the Shield's home screen (Apps row or "See all apps").
 2. The first time, sign in: go to **plex.tv/link** on your phone and enter the code on screen (or scan the QR code). Then pick your server and library. The app remembers all three.
 3. Pick a video in the grid. It plays full screen and loops. Start music in Spotify (on the TV or from your phone via Spotify Connect) and both play together.
 
@@ -50,7 +50,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 **Logs**, when something goes wrong:
 
 ```bash
-adb logcat -v time Ambience:V AndroidRuntime:E '*:S'
+adb logcat -v time Underscore:V AndroidRuntime:E '*:S'
 ```
 
 These show the stream choice (`Plan for …`), what Plex's transcoder does (`Video … -> copy`, `Audio … -> transcode`), audio levels, retries and errors. Tokens are never logged.

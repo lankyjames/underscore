@@ -1,4 +1,4 @@
-package com.example.ambience.playback
+package com.lankyjames.underscore.playback
 
 /** One try at playing: where to fetch from, with which headers, and cleanup afterwards. */
 class PlaybackAttempt(

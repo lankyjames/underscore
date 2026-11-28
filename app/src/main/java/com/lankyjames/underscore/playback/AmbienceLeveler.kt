@@ -1,4 +1,4 @@
-package com.example.ambience.playback
+package com.lankyjames.underscore.playback
 
 import android.util.Log
 import androidx.annotation.OptIn
@@ -262,7 +262,7 @@ class AmbienceLeveler : BaseAudioProcessor() {
     }
 
     private companion object {
-        const val TAG = "Ambience"
+        const val TAG = "Underscore"
 
         /** Spotify's default normalization level ("Normal"). 100% volume = this loudness. */
         const val TARGET_LUFS = -14.0

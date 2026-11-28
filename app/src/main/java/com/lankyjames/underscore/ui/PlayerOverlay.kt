@@ -1,4 +1,4 @@
-package com.example.ambience.ui
+package com.lankyjames.underscore.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -55,7 +55,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import androidx.media3.common.Player
-import com.example.ambience.playback.VolumeCurve
+import com.lankyjames.underscore.playback.VolumeCurve
 import kotlinx.coroutines.delay
 
 private val Amber = Color(0xFFF4B860)

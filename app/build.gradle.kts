@@ -7,14 +7,14 @@ plugins {
 }
 
 android {
-    namespace = "com.example.ambience"
+    namespace = "com.lankyjames.underscore"
     compileSdk {
         // Compose 1.13 (BOM 2026.11.01) requires compileSdk 37.1+.
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "com.example.ambience" // placeholder: replace before any release
+        applicationId = "com.lankyjames.underscore"
         minSdk = 28
         targetSdk = 37
         versionCode = 1

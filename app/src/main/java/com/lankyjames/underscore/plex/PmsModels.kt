@@ -1,4 +1,4 @@
-package com.example.ambience.plex
+package com.lankyjames.underscore.plex
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

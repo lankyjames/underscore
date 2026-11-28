@@ -1,4 +1,4 @@
-package com.example.ambience.plex
+package com.lankyjames.underscore.plex
 
 import android.os.Build
 import okhttp3.Request
@@ -29,6 +29,6 @@ class PlexClientInfo(val clientIdentifier: String, private val version: String) 
 
     companion object {
         /** Shown in the user's Plex "Authorized Devices" list. Must differ from Plex's own products. */
-        const val PRODUCT = "Ambience Player"
+        const val PRODUCT = "Underscore"
     }
 }

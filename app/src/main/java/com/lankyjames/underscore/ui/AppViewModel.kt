@@ -1,4 +1,4 @@
-package com.example.ambience.ui
+package com.lankyjames.underscore.ui
 
 import android.app.Application
 import android.graphics.BitmapFactory
@@ -7,31 +7,31 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.ambience.AmbienceApp
-import com.example.ambience.BuildConfig
-import com.example.ambience.data.AppStore
-import com.example.ambience.plex.DeviceKey
-import com.example.ambience.plex.LibrarySection
-import com.example.ambience.plex.PlexApi
-import com.example.ambience.plex.PlexClientInfo
-import com.example.ambience.plex.PlexHttpException
-import com.example.ambience.plex.PlexMetadata
-import com.example.ambience.plex.PlexResource
-import com.example.ambience.plex.PlexMedia
-import com.example.ambience.plex.PmsApi
-import com.example.ambience.plex.DecisionResponse
-import com.example.ambience.playback.DeviceCodecs
-import com.example.ambience.playback.FailureKind
-import com.example.ambience.playback.PlaybackAttempt
-import com.example.ambience.playback.PrepareResult
-import com.example.ambience.playback.PlaybackHolder
-import com.example.ambience.playback.PlaybackRequest
-import com.example.ambience.playback.StreamPlan
-import com.example.ambience.playback.StreamPlanner
-import com.example.ambience.plex.ServerConnection
-import com.example.ambience.plex.ServerConnector
-import com.example.ambience.plex.deviceClaims
-import com.example.ambience.plex.jwtExpiry
+import com.lankyjames.underscore.AmbienceApp
+import com.lankyjames.underscore.BuildConfig
+import com.lankyjames.underscore.data.AppStore
+import com.lankyjames.underscore.plex.DeviceKey
+import com.lankyjames.underscore.plex.LibrarySection
+import com.lankyjames.underscore.plex.PlexApi
+import com.lankyjames.underscore.plex.PlexClientInfo
+import com.lankyjames.underscore.plex.PlexHttpException
+import com.lankyjames.underscore.plex.PlexMetadata
+import com.lankyjames.underscore.plex.PlexResource
+import com.lankyjames.underscore.plex.PlexMedia
+import com.lankyjames.underscore.plex.PmsApi
+import com.lankyjames.underscore.plex.DecisionResponse
+import com.lankyjames.underscore.playback.DeviceCodecs
+import com.lankyjames.underscore.playback.FailureKind
+import com.lankyjames.underscore.playback.PlaybackAttempt
+import com.lankyjames.underscore.playback.PrepareResult
+import com.lankyjames.underscore.playback.PlaybackHolder
+import com.lankyjames.underscore.playback.PlaybackRequest
+import com.lankyjames.underscore.playback.StreamPlan
+import com.lankyjames.underscore.playback.StreamPlanner
+import com.lankyjames.underscore.plex.ServerConnection
+import com.lankyjames.underscore.plex.ServerConnector
+import com.lankyjames.underscore.plex.deviceClaims
+import com.lankyjames.underscore.plex.jwtExpiry
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -841,7 +841,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         jwtExpiry(token)?.let { "JWT expiring ${Instant.ofEpochSecond(it)}" } ?: "non-JWT (legacy) token"
 
     private companion object {
-        const val TAG = "Ambience"
+        const val TAG = "Underscore"
         const val PAGE_SIZE = 100
         const val TEST_VIDEO_URL = "https://storage.googleapis.com/exoplayer-test-media-0/BigBuckBunny_320x180.mp4"
         /**

@@ -1,4 +1,4 @@
-package com.example.ambience.plex
+package com.lankyjames.underscore.plex
 
 import android.os.SystemClock
 import android.util.Log
@@ -135,7 +135,7 @@ class ServerConnector(baseClient: OkHttpClient, private val info: PlexClientInfo
     }
 
     companion object {
-        private const val TAG = "Ambience"
+        private const val TAG = "Underscore"
 
         fun hostOf(uri: String): String = runCatching {
             java.net.URI(uri).let { "${it.host}:${it.port}" }

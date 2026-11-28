@@ -1,4 +1,4 @@
-package com.example.ambience.ui
+package com.lankyjames.underscore.ui
 
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
@@ -58,8 +58,8 @@ import coil3.compose.LocalPlatformContext
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
-import com.example.ambience.BuildConfig
-import com.example.ambience.plex.PlexMetadata
+import com.lankyjames.underscore.BuildConfig
+import com.lankyjames.underscore.plex.PlexMetadata
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
@@ -297,7 +297,7 @@ private fun countLabel(state: UiState.Library): String {
 private var thumbFailuresLogged = 0
 
 private fun logThumbFailure(t: Throwable) {
-    if (thumbFailuresLogged++ < 5) Log.w("Ambience", "Thumbnail failed: ${t.javaClass.simpleName}: ${t.message}")
+    if (thumbFailuresLogged++ < 5) Log.w("Underscore", "Thumbnail failed: ${t.javaClass.simpleName}: ${t.message}")
 }
 
 @Composable

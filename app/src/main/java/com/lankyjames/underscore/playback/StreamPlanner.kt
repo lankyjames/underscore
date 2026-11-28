@@ -1,10 +1,10 @@
-package com.example.ambience.playback
+package com.lankyjames.underscore.playback
 
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
-import com.example.ambience.plex.PlexMetadata
-import com.example.ambience.plex.PlexPart
-import com.example.ambience.plex.PlexStream
+import com.lankyjames.underscore.plex.PlexMetadata
+import com.lankyjames.underscore.plex.PlexPart
+import com.lankyjames.underscore.plex.PlexStream
 
 /**
  * What this device can decode, from the live MediaCodecList (not a hard-coded table).

@@ -1,4 +1,4 @@
-package com.example.ambience.plex
+package com.lankyjames.underscore.plex
 
 import android.os.Handler
 import android.os.Looper
@@ -180,7 +180,7 @@ class PmsApi(
         }
 
     private companion object {
-        const val TAG = "Ambience"
+        const val TAG = "Underscore"
 
         /** PMS spec: "percentage of original audio loudness to use when transcoding". */
         const val AUDIO_BOOST_PERCENT = 500

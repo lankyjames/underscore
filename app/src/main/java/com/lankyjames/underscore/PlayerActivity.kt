@@ -1,4 +1,4 @@
-package com.example.ambience
+package com.lankyjames.underscore
 
 import android.content.Context
 import android.os.Bundle
@@ -14,14 +14,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.datasource.HttpDataSource
-import com.example.ambience.playback.FailureKind
-import com.example.ambience.playback.PrepareResult
-import com.example.ambience.playback.VolumeCurve
-import com.example.ambience.ui.InfoOverlay
-import com.example.ambience.ui.PlaybackOverlay
-import com.example.ambience.ui.PlayerErrorPanel
-import com.example.ambience.ui.StatusNote
-import com.example.ambience.ui.VolumeToast
+import com.lankyjames.underscore.playback.FailureKind
+import com.lankyjames.underscore.playback.PrepareResult
+import com.lankyjames.underscore.playback.VolumeCurve
+import com.lankyjames.underscore.ui.InfoOverlay
+import com.lankyjames.underscore.ui.PlaybackOverlay
+import com.lankyjames.underscore.ui.PlayerErrorPanel
+import com.lankyjames.underscore.ui.StatusNote
+import com.lankyjames.underscore.ui.VolumeToast
 import androidx.tv.material3.darkColorScheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -50,11 +50,11 @@ import androidx.media3.common.Tracks
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
-import com.example.ambience.playback.AudioLevelMeter
-import com.example.ambience.playback.AmbienceLeveler
-import com.example.ambience.playback.PlaybackAttempt
-import com.example.ambience.playback.PlaybackHolder
-import com.example.ambience.playback.PlaybackRequest
+import com.lankyjames.underscore.playback.AudioLevelMeter
+import com.lankyjames.underscore.playback.AmbienceLeveler
+import com.lankyjames.underscore.playback.PlaybackAttempt
+import com.lankyjames.underscore.playback.PlaybackHolder
+import com.lankyjames.underscore.playback.PlaybackRequest
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -545,8 +545,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val TAG = "Ambience"
-        const val TAG_EVENTS = "Ambience-Events"
+        const val TAG = "Underscore"
+        const val TAG_EVENTS = "Underscore-Events"
 
         const val PREFS_NAME = "poc"
         /** New key for the leveled 0–150% scale; the old 0–200% "video_volume_percent" meant something else. */

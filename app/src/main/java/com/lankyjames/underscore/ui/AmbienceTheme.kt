@@ -1,4 +1,4 @@
-package com.example.ambience.ui
+package com.lankyjames.underscore.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color

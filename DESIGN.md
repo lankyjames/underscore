@@ -1,6 +1,6 @@
 # Ambience Player — design
 
-Visual direction for the app, written 2026-11-27. The palette is **Midnight Pine & Ember**, chosen to feel calm next to fire and nature footage. The code is in `app/src/main/java/com/example/ambience/ui/AmbienceTheme.kt`.
+Visual direction for the app, written 2026-11-27. The palette is **Midnight Pine & Ember**, chosen to feel calm next to fire and nature footage. The code is in `app/src/main/java/com/lankyjames/underscore/ui/AmbienceTheme.kt`.
 
 **Status:** proposal. `AmbienceTheme.kt` exists but nothing uses it yet. Apply it after Phase 4 is committed (see "Applying it" below).
 

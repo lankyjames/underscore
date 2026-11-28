@@ -1,4 +1,4 @@
-package com.example.ambience.playback
+package com.lankyjames.underscore.playback
 
 import android.os.SystemClock
 import android.util.Log
@@ -66,7 +66,7 @@ class AudioLevelMeter(private val label: String) : TeeAudioProcessor.AudioBuffer
         if (level <= 1e-6) "-inf" else "%.1f".format(20 * log10(level))
 
     private companion object {
-        const val TAG = "Ambience"
+        const val TAG = "Underscore"
         const val WINDOW_MS = 5_000L
         const val LONG_WINDOW_MS = 60_000L
     }

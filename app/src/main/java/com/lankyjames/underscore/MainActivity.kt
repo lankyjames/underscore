@@ -1,4 +1,4 @@
-package com.example.ambience
+package com.lankyjames.underscore
 
 import android.content.Intent
 import android.os.Bundle
@@ -12,16 +12,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.darkColorScheme
-import com.example.ambience.ui.AppViewModel
-import com.example.ambience.ui.LibraryPickerScreen
-import com.example.ambience.ui.LibraryScreen
-import com.example.ambience.ui.LoadingScreen
-import com.example.ambience.ui.ProblemAction
-import com.example.ambience.ui.ProblemScreen
-import com.example.ambience.ui.ServerPickerScreen
-import com.example.ambience.ui.SignInScreen
-import com.example.ambience.ui.UiEvent
-import com.example.ambience.ui.UiState
+import com.lankyjames.underscore.ui.AppViewModel
+import com.lankyjames.underscore.ui.LibraryPickerScreen
+import com.lankyjames.underscore.ui.LibraryScreen
+import com.lankyjames.underscore.ui.LoadingScreen
+import com.lankyjames.underscore.ui.ProblemAction
+import com.lankyjames.underscore.ui.ProblemScreen
+import com.lankyjames.underscore.ui.ServerPickerScreen
+import com.lankyjames.underscore.ui.SignInScreen
+import com.lankyjames.underscore.ui.UiEvent
+import com.lankyjames.underscore.ui.UiState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
