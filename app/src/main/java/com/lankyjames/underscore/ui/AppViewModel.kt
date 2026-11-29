@@ -1065,6 +1065,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _watching.value = true
     }
 
+    /** Settings → Report a problem: drops a marker into the on-device diagnostic log. */
+    fun reportProblem() {
+        playback.reportProblem("Settings")
+        showBanner("Marked in the diagnostic log. Thanks.")
+    }
+
     private fun showBanner(text: String) {
         _banner.value = Banner(text, (_banner.value?.id ?: 0) + 1)
     }

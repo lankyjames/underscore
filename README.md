@@ -278,6 +278,23 @@ adb logcat -v time Underscore:V AndroidRuntime:E '*:S'
 
 Logs show the stream choice, what Plex's transcoder does, audio levels, retries, and errors; tokens are never logged. `./gradlew lintDebug` and `./gradlew testDebugUnitTest` run the checks.
 
+**Diagnostic log.** Logcat only keeps the last few minutes, so the app also writes a small rolling log of key events (activity lifecycle with each activity's identity, video surface attach/lost/size and its owner, player state, first frame, errors and retries, the stream plan, process start, Spotify session found/lost, sleep timer, idle mode, and a "NO PICTURE" line when no frame has been drawn a few seconds after a start or resume). It keeps up to 2 × 1 MB in the app's private storage, oldest dropped, and never leaves the device. It holds no tokens, server names, addresses, account names, weather town or Spotify titles.
+
+When something goes wrong, open **Settings → Report a problem** (or **Info → Report a problem** during playback) right away. That writes a `>>>>>>>> USER REPORTED A PROBLEM HERE` line, so you can search for it later.
+
+Pull it without root:
+
+```bash
+# Works on debug builds (the ones installed from ./gradlew assembleDebug):
+adb shell "run-as com.lankyjames.underscore sh -c 'cat files/diagnostics.1.log files/diagnostics.log'" > underscore-diagnostics.log
+
+# Or copy it to shared storage and pull it:
+adb shell am broadcast -a com.lankyjames.underscore.debug.SPOTIFY --es cmd exportlog
+adb pull /sdcard/Android/data/com.lankyjames.underscore/files/underscore-diagnostics.log
+```
+
+(`diagnostics.1.log` is the older half and may not exist yet.) The player's verbose Media3 `EventLogger` is off by default; a debug build can turn it on with `--es cmd events --ez on true`.
+
 Debug builds add a few developer extras: a **Test video** button, a 30-second sleep timer, and adb broadcasts for testing (`am broadcast -a com.lankyjames.underscore.debug.SPOTIFY --es cmd …`, e.g. `demo`, `theme`, `holdok`, `inspect`).
 </details>
 

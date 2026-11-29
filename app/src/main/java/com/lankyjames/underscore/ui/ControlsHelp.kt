@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 
 /**
@@ -28,7 +29,7 @@ import androidx.tv.material3.Text
  * line on the dashboard gestures. Static text; Back or Close dismisses it.
  */
 @Composable
-fun ControlsHelp(idleMinutes: Int, onDismiss: () -> Unit) {
+fun ControlsHelp(idleMinutes: Int, onReportProblem: () -> Unit, onDismiss: () -> Unit) {
     val close = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         repeat(10) {
@@ -68,7 +69,16 @@ fun ControlsHelp(idleMinutes: Int, onDismiss: () -> Unit) {
             color = AmbienceTokens.TextSecondary,
         )
         Spacer(Modifier.height(18.dp))
-        Button(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { Text("Close") }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { Text("Close") }
+            OutlinedButton(onClick = onReportProblem) { Text("Report a problem") }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Something just went wrong? Report a problem marks this moment in the diagnostic log on this device (never uploaded).",
+            style = MaterialTheme.typography.bodySmall,
+            color = AmbienceTokens.TextSecondary,
+        )
     }
 }
 

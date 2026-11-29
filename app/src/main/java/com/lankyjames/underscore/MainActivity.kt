@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import android.os.SystemClock
 import kotlinx.coroutines.delay
+import com.lankyjames.underscore.diag.DiagLog
 import com.lankyjames.underscore.ui.IdleCaption
 import com.lankyjames.underscore.ui.SleepTimerDialog
 import com.lankyjames.underscore.ui.StartupScreen
@@ -155,6 +156,7 @@ class MainActivity : ComponentActivity() {
                     }
                     delay((lastInputAt + idleMs - SystemClock.uptimeMillis()).coerceAtLeast(0))
                     Log.i("Underscore", "Idle: dashboard ${if (playback.isActive) "fades to the scene" else "dims"}")
+                    DiagLog.log("idle", "idle mode on (${if (playback.isActive) "fades to the scene" else "dims"})")
                     idle = true
                 }
                 val idleOverScene = idle && active
@@ -171,7 +173,10 @@ class MainActivity : ComponentActivity() {
 
                 Box(Modifier.fillMaxSize().background(if (active) Color.Black else MaterialTheme.colorScheme.background)) {
                     // Re-keyed if the video surface is lost (see AmbiencePlayback.surfaceGeneration).
-                    if (active) key(playback.surfaceGeneration) { ContentFrame(player = playback.player, modifier = Modifier.fillMaxSize()) }
+                    if (active) key(playback.surfaceGeneration) {
+                        LaunchedEffect(Unit) { playback.onVideoViewAttached(playback.surfaceGeneration) }
+                        ContentFrame(player = playback.player, modifier = Modifier.fillMaxSize())
+                    }
 
                     val sleepLabel = sleepTimer.label()
                     if (watching && active) {
@@ -350,6 +355,7 @@ class MainActivity : ComponentActivity() {
                     onOpenThemes = { themeDialog = true },
                     onToggleSeasonal = uiPrefs::toggleSeasonalThemes,
                     onSignOut = viewModel::signOut,
+                    onReportProblem = viewModel::reportProblem,
                 )
             }
             is UiState.PickServer -> ServerPickerScreen(
@@ -393,6 +399,7 @@ class MainActivity : ComponentActivity() {
             idle = false
             wakeKey = event.keyCode
             Log.i("Underscore", "Idle: woken by a button press")
+            DiagLog.log("idle", "idle mode off (button press)")
             return true
         }
         if (wakeKey == event.keyCode) {

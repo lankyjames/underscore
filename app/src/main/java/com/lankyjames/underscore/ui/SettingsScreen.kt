@@ -81,6 +81,7 @@ fun SettingsScreen(
     onOpenThemes: () -> Unit,
     onToggleSeasonal: () -> Unit,
     onSignOut: () -> Unit,
+    onReportProblem: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
     val field = remember { FocusRequester() }
@@ -216,6 +217,14 @@ fun SettingsScreen(
                     )
                 },
                 trailingContent = { Text(if (idleMinutes == 0) "Off" else "$idleMinutes min") },
+            )
+
+            SectionTitle("Help")
+            ListItem(
+                selected = false,
+                onClick = onReportProblem,
+                headlineContent = { Text("Report a problem") },
+                supportingContent = { Text("Press this right after something goes wrong (black screen, silence, a freeze). It writes a marker into the diagnostic log kept on this device, so the moment is easy to find. Nothing is sent anywhere.") },
             )
 
             SectionTitle("Account")

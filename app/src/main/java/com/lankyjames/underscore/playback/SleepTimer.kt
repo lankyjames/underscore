@@ -1,5 +1,6 @@
 package com.lankyjames.underscore.playback
 
+import com.lankyjames.underscore.diag.DiagLog
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -73,6 +74,7 @@ class SleepTimer(private val playback: AmbiencePlayback) {
     fun cancel() {
         if (mode == null) return
         Log.i(TAG, "Sleep timer cancelled${if (fading) " during the fade (volume restored)" else ""}")
+        DiagLog.log("sleep", "timer cancelled${if (fading) " during the fade" else ""}")
         job?.cancel()
         reset()
     }
@@ -82,6 +84,7 @@ class SleepTimer(private val playback: AmbiencePlayback) {
         reset()
         mode = next
         Log.i(TAG, "Sleep timer: $next")
+        DiagLog.log("sleep", "timer started: $next")
         job = scope.launch {
             when (next) {
                 is Mode.Minutes -> countdown(next.minutes * 60_000L, FADE_MS)
@@ -120,6 +123,7 @@ class SleepTimer(private val playback: AmbiencePlayback) {
     private suspend fun fadeOut(fadeMs: Long) {
         fading = true
         Log.i(TAG, "Sleep timer: fading the ambience out over ${fadeMs / 1000}s")
+        DiagLog.log("sleep", "timer fired: fading out over ${fadeMs / 1000}s")
         val start = SystemClock.elapsedRealtime()
         while (scope.isActive) {
             val t = ((tick() - start).toFloat() / fadeMs).coerceIn(0f, 1f)
@@ -131,6 +135,7 @@ class SleepTimer(private val playback: AmbiencePlayback) {
 
     private fun finish() {
         Log.i(TAG, "Sleep timer: done (Spotify paused, video stopped)")
+        DiagLog.log("sleep", "timer done (Spotify paused, video stopped)")
         playback.stop()
         reset()
         _finished.tryEmit(Unit)

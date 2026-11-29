@@ -2,6 +2,8 @@ package com.lankyjames.underscore
 
 import android.app.Application
 import android.util.Log
+import com.lankyjames.underscore.diag.ActivityDiagnostics
+import com.lankyjames.underscore.diag.DiagLog
 import com.lankyjames.underscore.history.PlayHistory
 import com.lankyjames.underscore.playback.AmbiencePlayback
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +49,8 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        DiagLog.init(this)
+        registerActivityLifecycleCallbacks(ActivityDiagnostics)
         uiPrefs.applyTheme() // before any screen draws
         SpotifyNowPlaying.start(this)
         spotifyLibrary.start()
@@ -79,6 +83,8 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
                     "history" -> logHistorySummary()
                     "holdok" -> holdOk()
                     "inspect" -> SpotifyNowPlaying.inspect()
+                    "exportlog" -> exportDiagnostics()
+                    "events" -> playback.setVerboseEvents(intent.getBooleanExtra("on", true))
                     "losesurface" -> playback.debugLoseSurface()
                     "theme" -> uiPrefs.setTheme(intent.getStringExtra("id") ?: "midnight")
                     "demo" -> com.lankyjames.underscore.ui.Demo.on = intent.getBooleanExtra("on", true)
@@ -87,6 +93,16 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
             }
         }
         ContextCompat.registerReceiver(this, receiver, IntentFilter("com.lankyjames.underscore.debug.SPOTIFY"), ContextCompat.RECEIVER_EXPORTED)
+    }
+
+    /**
+     * Debug: copies the diagnostic log to app-specific shared storage, where `adb pull` reaches it
+     * without root: `adb pull /sdcard/Android/data/com.lankyjames.underscore/files/underscore-diagnostics.log`.
+     */
+    private fun exportDiagnostics() {
+        val target = java.io.File(getExternalFilesDir(null), DiagLog.EXPORT_NAME)
+        val ok = DiagLog.exportTo(target)
+        Log.i("Underscore", if (ok) "Diagnostic log exported to ${target.path}" else "Diagnostic log export failed")
     }
 
     /**

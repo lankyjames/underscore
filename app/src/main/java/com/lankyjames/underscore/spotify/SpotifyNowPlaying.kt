@@ -1,5 +1,6 @@
 package com.lankyjames.underscore.spotify
 
+import com.lankyjames.underscore.diag.DiagLog
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
@@ -163,10 +164,12 @@ object SpotifyNowPlaying {
         metadata = spotify?.metadata
         if (spotify == null) {
             Log.i(TAG, "Spotify now-playing: no Spotify session (${sessions?.joinToString { it.packageName } ?: "none"})")
+            DiagLog.log("spotify", "session lost (no Spotify session among ${sessions?.size ?: 0} active)")
             _state.value = null
             return
         }
         Log.i(TAG, "Spotify now-playing: found Spotify's session")
+        DiagLog.log("spotify", "session found")
         spotify.registerCallback(callback, handler)
         publish(metadata, spotify.playbackState)
     }
@@ -183,6 +186,7 @@ object SpotifyNowPlaying {
 
         override fun onSessionDestroyed() {
             Log.i(TAG, "Spotify now-playing: session ended")
+            DiagLog.log("spotify", "session ended")
             controller?.unregisterCallback(this)
             controller = null
             metadata = null
@@ -209,6 +213,8 @@ object SpotifyNowPlaying {
         )
         val previous = _state.value
         _state.value = next
+        if (previous?.title != next.title) DiagLog.log("spotify", "track changed (playing=${next.isPlaying})")
+        else if (previous != null && previous.isPlaying != next.isPlaying) DiagLog.log("spotify", "playing=${next.isPlaying}")
         if (previous?.title != next.title || previous?.isPlaying != next.isPlaying || (previous?.art == null) != (next.art == null)) {
             Log.i(
                 TAG,
