@@ -393,7 +393,7 @@ private fun Hero(
                     Text(label.uppercase(), style = MaterialTheme.typography.labelLarge, color = AmbienceTokens.Highlight)
                     Spacer(Modifier.height(4.dp))
                     Text(title, style = MaterialTheme.typography.headlineSmall, color = AmbiencePalette.Linen, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val busy = playback.busyText
+                    val busy = playback.busyText ?: playback.loading?.text?.takeIf { error == null }
                     Text(
                         busy ?: detail,
                         style = MaterialTheme.typography.bodyMedium,
@@ -409,6 +409,7 @@ private fun Hero(
                 when {
                     request != null && error != null -> {
                         Button(onClick = playback::retryNow, modifier = main) { Text("Try again") }
+                        if (request.next != null) OutlinedButton(onClick = playback::playNext) { Text("Next video") }
                         OutlinedButton(onClick = onStop) { Text("Stop") }
                     }
                     request != null -> {

@@ -1,6 +1,7 @@
 package com.lankyjames.underscore
 
 import android.app.Application
+import android.os.SystemClock
 import android.util.Log
 import com.lankyjames.underscore.history.PlayHistory
 import com.lankyjames.underscore.playback.AmbiencePlayback
@@ -80,6 +81,12 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
                     "holdok" -> holdOk()
                     "inspect" -> SpotifyNowPlaying.inspect()
                     "losesurface" -> playback.debugLoseSurface()
+                    // Holds video requests for N seconds, like a server whose drive is asleep.
+                    "slowload" -> {
+                        val seconds = intent.getIntExtra("seconds", 20)
+                        debugStallUntil = SystemClock.elapsedRealtime() + seconds * 1000L
+                        Log.i("Underscore", "slowload: holding video requests for ${seconds}s")
+                    }
                     "theme" -> uiPrefs.setTheme(intent.getStringExtra("id") ?: "midnight")
                     "demo" -> com.lankyjames.underscore.ui.Demo.on = intent.getBooleanExtra("on", true)
                     "preview" -> com.lankyjames.underscore.ui.Demo.preview = intent.getStringExtra("screen")?.takeIf { it != "off" }
@@ -119,6 +126,28 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
             .readTimeout(15, TimeUnit.SECONDS)
             .build()
     }
+
+    /**
+     * For the video itself: the same client (and connection pool) with a longer read timeout,
+     * so a Plex server whose drive is spinning up (10–30 s before the first bytes) isn't cut
+     * off at 15 s. The player shows "Waiting for your Plex server…" meanwhile, and gives up
+     * after a minute (AmbiencePlayback.LOAD_TIMEOUT_MS).
+     */
+    val mediaHttp: OkHttpClient by lazy {
+        http.newBuilder()
+            .readTimeout(45, TimeUnit.SECONDS)
+            .apply {
+                if (BuildConfig.DEBUG) addInterceptor { chain ->
+                    val wait = debugStallUntil - SystemClock.elapsedRealtime()
+                    if (wait > 0) runCatching { Thread.sleep(wait) }
+                    chain.proceed(chain.request())
+                }
+            }
+            .build()
+    }
+
+    /** Debug "slowload": video requests wait until this time (elapsedRealtime). */
+    @Volatile private var debugStallUntil = 0L
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)

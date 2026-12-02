@@ -50,6 +50,12 @@ import kotlin.math.log10
 data class PlayerError(val title: String, val detail: String, val kind: FailureKind)
 
 /**
+ * The video is waiting for data. [starting]: nothing has played yet (the screen is black, so
+ * this is shown big and centred); otherwise a stall mid-video (a small note over the frozen frame).
+ */
+data class LoadingNote(val text: String, val detail: String?, val starting: Boolean)
+
+/**
  * The app's one ambience player. It lives as long as the process (owned by [AmbienceApp]),
  * so a scene keeps playing full-screen *and* behind the dashboard; screens only read its
  * state and call its methods.
@@ -92,6 +98,10 @@ class AmbiencePlayback(private val app: AmbienceApp) {
     var error by mutableStateOf<PlayerError?>(null)
         private set
 
+    /** Set while the video waits for data for more than a moment (see [onPlayerState]). */
+    var loading by mutableStateOf<LoadingNote?>(null)
+        private set
+
     /** The OK/center overlay over full-screen video. */
     var overlayVisible by mutableStateOf(false)
 
@@ -132,6 +142,8 @@ class AmbiencePlayback(private val app: AmbienceApp) {
     private var nextJob: Job? = null
     private var visible = true
     private var resumePositionMs: Long? = null
+    /** The current attempt reached READY at least once (so a later wait is a stall, not a start). */
+    private var everReady = false
 
     init {
         volumePercent = VolumeCurve.clamp(prefs.getInt(KEY_VOLUME_PERCENT, VolumeCurve.DEFAULT_PERCENT))
@@ -309,6 +321,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
     private fun startAttempt(current: PlaybackRequest) {
         val next = current.newAttempt()
         attempt = next
+        everReady = false
         Log.i(TAG, "Starting '${current.title}' (${current.description}); ${if (next.isHls) "HLS transcode" else "direct file"}")
         player = buildPlayer(next)
     }
@@ -350,6 +363,8 @@ class AmbiencePlayback(private val app: AmbienceApp) {
     }
 
     private fun releasePlayer() {
+        handler.removeCallbacksAndMessages(LOAD_TOKEN)
+        loading = null
         player?.release()
         player = null
         attempt?.onRelease?.invoke()
@@ -399,10 +414,72 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         handler.postDelayed({
             val current = request
             if (visible && current != null) {
+                player?.let { p -> if (p.duration > 0) resumePositionMs = p.currentPosition }
                 releasePlayer()
                 startAttempt(current)
             }
         }, delayMs)
+    }
+
+    /**
+     * Loading feedback and the stall timeout. A Plex server whose drive is asleep can take
+     * 10–30 s to send the first bytes; without this the screen just stayed black (seen with an
+     * 80 GB file on 2026-12-01). Short waits show nothing; longer ones say what's happening; a
+     * minute without data ends the wait: an error panel when starting, the usual quiet retries
+     * mid-video.
+     */
+    private fun onPlayerState(owner: ExoPlayer, state: Int) {
+        // The first BUFFERING arrives inside buildPlayer's prepare(), before `player` is set
+        // (it's null then: the old one is always released first).
+        if (player != null && owner !== player) return
+        handler.removeCallbacksAndMessages(LOAD_TOKEN)
+        if (state == Player.STATE_READY) everReady = true
+        if (state != Player.STATE_BUFFERING) {
+            loading = null
+            return
+        }
+        val title = request?.title ?: return
+        val starting = !everReady
+        fun later(ms: Long, block: () -> Unit) =
+            handler.postAtTime({ if (owner === player) block() }, LOAD_TOKEN, SystemClock.uptimeMillis() + ms)
+        if (starting) {
+            later(1_500) { loading = LoadingNote("Loading $title…", null, true) }
+            later(8_000) {
+                Log.i(TAG, "Still waiting for the server to send '$title'")
+                loading = LoadingNote(
+                    "Waiting for your Plex server…",
+                    "Its drive may be waking up. This can take up to a minute.",
+                    true,
+                )
+            }
+        } else {
+            later(2_000) { loading = LoadingNote("Buffering…", null, false) }
+            later(10_000) {
+                Log.i(TAG, "Still waiting for data mid-video")
+                loading = LoadingNote("Waiting for your Plex server…", null, false)
+            }
+        }
+        later(LOAD_TIMEOUT_MS) { onLoadStalled(starting) }
+    }
+
+    private fun onLoadStalled(starting: Boolean) {
+        val current = request ?: return
+        Log.w(TAG, "No video data for ${LOAD_TIMEOUT_MS / 1000}s ${if (starting) "starting" else "mid-video"}: '${current.title}'")
+        if (!starting) {
+            onPlaybackFailed(
+                PlaybackException("No data for ${LOAD_TIMEOUT_MS / 1000}s", null, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT),
+            )
+            return
+        }
+        statusText = null
+        overlayVisible = false
+        releasePlayer()
+        endSession()
+        error = PlayerError(
+            "Couldn't load ${current.title}",
+            "Your Plex server didn't send any of the video for a minute. It may be busy, or its drive may be asleep. Try again, or skip to the next video.",
+            FailureKind.OTHER,
+        )
     }
 
     private fun classify(e: PlaybackException): FailureKind {
@@ -451,7 +528,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
             .build()
 
         // Media requests carry the Plex token as a header, so it never appears in a URL or log.
-        val dataSourceFactory = OkHttpDataSource.Factory(app.http)
+        val dataSourceFactory = OkHttpDataSource.Factory(app.mediaHttp)
             .setDefaultRequestProperties(attempt.headers)
 
         return ExoPlayer.Builder(app, renderersFactory)
@@ -468,7 +545,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
                             .build(),
                     )
                     .build()
-                addAnalyticsListener(EventLogger(TAG_EVENTS))
+                addAnalyticsListener(QuietEventLogger)
                 addAnalyticsListener(DiagnosticsListener)
                 addListener(object : Player.Listener {
                     override fun onPlayerError(error: PlaybackException) = onPlaybackFailed(error)
@@ -481,6 +558,8 @@ class AmbiencePlayback(private val app: AmbienceApp) {
                     }
 
                     override fun onSurfaceSizeChanged(width: Int, height: Int) = onVideoSurface(this@apply, width, height)
+
+                    override fun onPlaybackStateChanged(playbackState: Int) = onPlayerState(this@apply, playbackState)
                 })
                 // All volume handling is in AmbienceLeveler, before its limiter.
                 volume = 1f
@@ -496,6 +575,14 @@ class AmbiencePlayback(private val app: AmbienceApp) {
                 resumePositionMs = null
                 playWhenReady = !videoPaused
             }
+    }
+
+    /**
+     * Media3's event log without its "loading" lines. Those come twice per chunk (35,000 of
+     * 35,500 lines in one day's log) and made Android drop the app's own log lines.
+     */
+    private object QuietEventLogger : EventLogger(TAG_EVENTS) {
+        override fun onIsLoadingChanged(eventTime: AnalyticsListener.EventTime, isLoading: Boolean) = Unit
     }
 
     /** One-line summaries of the facts the Phase 0 test cares about. */
@@ -598,5 +685,8 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         const val KEY_VOLUME_PERCENT = "ambience_level_percent"
         const val KEY_SPOTIFY_CAPTION = "spotify_caption"
         const val MAX_RETRIES = 5
+        /** How long the video may wait for data before giving up (see [onPlayerState]). */
+        const val LOAD_TIMEOUT_MS = 60_000L
+        val LOAD_TOKEN = Any()
     }
 }

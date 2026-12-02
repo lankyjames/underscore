@@ -17,6 +17,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -433,6 +440,8 @@ fun PlayerErrorPanel(
     onRetry: () -> Unit,
     onBackToLibrary: () -> Unit,
     modifier: Modifier = Modifier,
+    onNext: (() -> Unit)? = null,
+    busyText: String? = null,
 ) {
     val retry = remember { FocusRequester() }
     LaunchedEffect(title, detail) { focusSoon(retry) }
@@ -448,7 +457,54 @@ fun PlayerErrorPanel(
         Spacer(Modifier.height(28.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Button(onClick = onRetry, modifier = Modifier.focusRequester(retry)) { Text("Try again") }
+            if (onNext != null) OutlinedButton(onClick = onNext) { Text("Next video") }
             OutlinedButton(onClick = onBackToLibrary) { Text("Close") }
+        }
+        if (busyText != null) {
+            Spacer(Modifier.height(16.dp))
+            Text(busyText, style = MaterialTheme.typography.bodyMedium, color = Amber)
+        }
+    }
+}
+
+/**
+ * Centred over the black screen while a video takes a while to start: three ember dots
+ * breathing in turn, what's happening, and (for long waits) why.
+ */
+@Composable
+fun LoadingCard(text: String, detail: String?, modifier: Modifier = Modifier) {
+    val pulse = rememberInfiniteTransition(label = "loading")
+    val phase by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 2400, easing = LinearEasing)),
+        label = "phase",
+    )
+    Column(
+        modifier = modifier
+            .widthIn(max = 720.dp)
+            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 40.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            repeat(3) { i ->
+                // Each dot brightens as the phase passes it, then fades back.
+                val d = ((phase - i + 3f) % 3f).let { if (it > 1.5f) 3f - it else it }
+                val glow = (1f - d / 1.5f).coerceIn(0f, 1f)
+                Box(
+                    Modifier
+                        .size(12.dp)
+                        .graphicsLayer { alpha = 0.25f + 0.75f * glow }
+                        .background(AmbiencePalette.Ember, CircleShape),
+                )
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(text, style = MaterialTheme.typography.titleLarge, color = OverlayText, textAlign = TextAlign.Center)
+        if (detail != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(detail, style = MaterialTheme.typography.bodyLarge, color = OverlayText.copy(alpha = 0.75f), textAlign = TextAlign.Center)
         }
     }
 }

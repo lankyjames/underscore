@@ -53,8 +53,13 @@ fun PlaybackLayer(
             shownCount = playback.infoShownCount,
             modifier = Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 40.dp),
         )
+        val loading = playback.loading
+        if (loading != null && loading.starting && error == null) {
+            LoadingCard(loading.text, loading.detail, Modifier.align(Alignment.Center))
+        }
         StatusNote(
             playback.statusText
+                ?: loading?.takeIf { !it.starting && error == null }?.text
                 ?: (if (sleepFading) "Sleep timer: fading out" else null)
                 ?: if (playback.videoPaused && !playback.overlayVisible) "Video paused  ·  OK for controls" else null,
             Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 40.dp),
@@ -110,6 +115,8 @@ fun PlaybackLayer(
                     onLeaveFullScreen()
                 },
                 modifier = Modifier.align(Alignment.Center),
+                onNext = if (request?.next != null) playback::playNext else null,
+                busyText = playback.busyText,
             )
         }
     }
