@@ -74,11 +74,12 @@ private val Amber: Color get() = AmbienceTokens.StatusText
 private const val OVERLAY_TIMEOUT_MS = 6_000L
 
 /**
- * The OK/center overlay: title and progress, ambience volume slider (focused first;
- * Left/Right adjust it), the video controls large on their own row, and the utility buttons
+ * The OK/center overlay: title and progress, ambience volume slider (Left/Right adjust it),
+ * the video controls large on their own row (play/pause focused first), and the utility buttons
  * (info, sleep timer, save scene, caption, dashboard) small in a quiet pill below. Any key press
- * restarts the hide timer. The video controls are on-screen only: the remote's own
- * play/pause key still goes to Spotify.
+ * restarts the hide timer, and so does a new video starting: after Next video the overlay
+ * stays up with Next still focused, so OK again skips again. The video controls are on-screen
+ * only: the remote's own play/pause key still goes to Spotify.
  */
 @Composable
 fun PlaybackOverlay(
@@ -112,11 +113,11 @@ fun PlaybackOverlay(
     /** Name of the focused symbol button, shown in the hint line. */
     var focusedName by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(lastKeyAt) {
+    LaunchedEffect(lastKeyAt, title) {
         delay(OVERLAY_TIMEOUT_MS)
         onTimeout()
     }
-    LaunchedEffect(Unit) { focusSoon(slider) }
+    LaunchedEffect(Unit) { focusSoon(playPause) }
 
     Column(
         modifier = modifier

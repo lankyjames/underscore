@@ -247,7 +247,8 @@ class AmbiencePlayback(private val app: AmbienceApp) {
 
     /**
      * "Next video": the current one keeps playing while the next is prepared (metadata,
-     * stream choice, transcode decision), then playback switches over.
+     * stream choice, transcode decision), then playback switches over. The overlay is left
+     * as it is, so pressing Next from it keeps it open for skipping again.
      */
     fun playNext() {
         val prepareNext = request?.next ?: return
@@ -259,7 +260,6 @@ class AmbiencePlayback(private val app: AmbienceApp) {
             when (result) {
                 is PrepareResult.Ready -> {
                     Log.i(TAG, "Next video: '${result.request.title}'")
-                    overlayVisible = false
                     play(result.request)
                 }
                 is PrepareResult.Failed -> when (result.kind) {
