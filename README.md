@@ -252,6 +252,7 @@ The full design notes and the phase-by-phase build log are in [`docs/`](docs).
 **Being considered**
 
 - **Signed release builds** on GitHub Releases, so you don't have to build it yourself.
+- **Pre-waking the next video**: quietly asking the server for the start of the next video while one plays, so Next starts instantly even if that file's drive was asleep.
 - **Testing on more devices** (Chromecast with Google TV, other Android TV boxes).
 - **Spotify Web API ("Level 2")**: browsing all your playlists from the TV and switching between them. Shelved for now: Spotify's developer rules make TV sign-in awkward, and its policy on pairing music with video is a poor fit. See [the notes](docs/PROGRESS.md).
 

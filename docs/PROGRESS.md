@@ -31,6 +31,7 @@ Running record of where the project stands. Update at the end of every phase.
 | Later | Spotify Level 2 (Web API) | Shelved after the rules check (see Decisions) |
 | Backlog | Theme picker (palettes, holiday themes) | Done |
 | Backlog | Seasonal themes for spring and summer | Built, verified via adb; awaiting your check |
+| Backlog | Pre-wake the next video: while one plays, quietly fetch the first few KB of the next, so a sleeping server drive spins up before Next is pressed (keeps that drive awake) | Planned |
 
 ## Decisions so far
 
