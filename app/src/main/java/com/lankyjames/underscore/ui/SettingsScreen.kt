@@ -74,6 +74,8 @@ fun SettingsScreen(
     nowPlaying: NowPlaying?,
     captionOn: Boolean,
     onToggleCaption: () -> Unit,
+    autoResume: Boolean,
+    onToggleAutoResume: () -> Unit,
     idleMinutes: Int,
     onNextIdle: () -> Unit,
     themeName: String,
@@ -216,6 +218,22 @@ fun SettingsScreen(
                     )
                 },
                 trailingContent = { Text(if (idleMinutes == 0) "Off" else "$idleMinutes min") },
+            )
+
+            ListItem(
+                selected = false,
+                onClick = onToggleAutoResume,
+                headlineContent = { Text("Resume the scene when you come back") },
+                supportingContent = {
+                    Text(
+                        if (autoResume) {
+                            "On. Coming back to Underscore starts the scene that was playing, where it left off."
+                        } else {
+                            "Off. Coming back to Underscore shows the dashboard; press Resume to carry on where you left off."
+                        },
+                    )
+                },
+                trailingContent = { Switch(checked = autoResume, onCheckedChange = null) },
             )
 
             SectionTitle("Account")

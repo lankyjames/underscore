@@ -343,6 +343,8 @@ class MainActivity : ComponentActivity() {
                     nowPlaying = nowPlaying,
                     captionOn = playback.spotifyCaption,
                     onToggleCaption = playback::toggleSpotifyCaption,
+                    autoResume = playback.autoResume,
+                    onToggleAutoResume = playback::toggleAutoResume,
                     idleMinutes = uiPrefs.idleMinutes,
                     onNextIdle = uiPrefs::nextIdleMinutes,
                     themeName = Themes.active.name,
@@ -463,18 +465,20 @@ class MainActivity : ComponentActivity() {
         idle = false
         SpotifyNowPlaying.start(this) // picks up access granted while the app was away
         viewModel.onAppVisible()
-        playback.onAppVisible()
+        playback.onAppVisible(this)
+        // A scene parked for Resume waits on the dashboard, not as a still full-screen frame.
+        if (playback.parked) viewModel.leaveFullScreen()
     }
 
     override fun onStop() {
-        playback.onAppHidden()
+        playback.onAppHidden(this)
         viewModel.onAppHidden()
         super.onStop()
     }
 
     override fun onDestroy() {
         // Back out of the dashboard = done with the app: unload the scene (it would only resume).
-        if (isFinishing) playback.stop()
+        if (isFinishing) playback.onScreenFinished(this)
         super.onDestroy()
     }
 }

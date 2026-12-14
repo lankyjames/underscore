@@ -18,9 +18,13 @@
         android:label="@string/app_name"
         android:theme="@style/Theme.Underscore">
 
+        <!-- singleTask: the launcher always brings back the one existing screen. With the default
+             mode it could stack a second copy on top (seen after an adb start), and the two
+             copies' start/stop calls then raced over the shared player. -->
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />

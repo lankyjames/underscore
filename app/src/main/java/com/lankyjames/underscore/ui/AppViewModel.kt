@@ -327,8 +327,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Full-screen playback ---------------------------------------------------------------
 
-    /** Show the loaded scene full screen. */
+    /** Show the loaded scene full screen (starting it again if it was parked on return). */
     fun watch() {
+        playback.resumeParked()
         if (playback.isActive) _watching.value = true
     }
 

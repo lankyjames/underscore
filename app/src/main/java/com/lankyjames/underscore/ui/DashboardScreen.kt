@@ -138,6 +138,7 @@ fun DashboardScreen(
     val heroKey = when {
         active && playback.error != null -> "error"
         active -> "playing"
+        playback.parked -> "parked"
         recent.isNotEmpty() -> "resume"
         else -> "browse"
     }
@@ -199,7 +200,7 @@ fun DashboardScreen(
                     SavedSceneCard(
                         scene,
                         state.thumbs,
-                        playing = playback.request?.scene?.ratingKey == scene.video.ratingKey && playback.volumePercent == scene.volumePercent,
+                        playing = playback.isActive && playback.request?.scene?.ratingKey == scene.video.ratingKey && playback.volumePercent == scene.volumePercent,
                         onClick = { onPlaySavedScene(scene) },
                         onOptions = { sceneMenu = scene },
                         modifier = if (index == 0) Modifier.focusRequester(firstScene) else Modifier,
@@ -386,6 +387,7 @@ private fun Hero(
                 Column(Modifier.weight(1f)) {
                     val (label, title, detail) = when {
                         request != null && error != null -> Triple("Playback stopped", request.title, error.title)
+                        request != null && playback.parked -> Triple("Paused when you left", request.title, request.description)
                         request != null -> Triple(if (playback.videoPaused) "Paused" else "Now playing", request.title, request.description)
                         last != null -> Triple("Last played", last.scene.title, "${played(last.seconds)} played")
                         else -> Triple("Nothing playing yet", "Pick a scene to start", "Browse a library below")
@@ -413,7 +415,7 @@ private fun Hero(
                         OutlinedButton(onClick = onStop) { Text("Stop") }
                     }
                     request != null -> {
-                        Button(onClick = onWatch, modifier = main) { Text("Watch") }
+                        Button(onClick = onWatch, modifier = main) { Text(if (playback.parked) "Resume" else "Watch") }
                         if (request.next != null) OutlinedButton(onClick = playback::playNext) { Text("Next video") }
                         OutlinedButton(onClick = onStop) { Text("Stop") }
                     }

@@ -115,12 +115,23 @@ class AmbiencePlayback(private val app: AmbienceApp) {
     var spotifyCaption by mutableStateOf(true)
         private set
 
+    /** Coming back to the app starts the loaded scene again by itself (Settings; off by default). */
+    var autoResume by mutableStateOf(false)
+        private set
+
+    /**
+     * The app came back with [autoResume] off: the scene is still loaded (title, position, next
+     * video) but waits for Resume. While parked it doesn't count as [isActive].
+     */
+    var parked by mutableStateOf(false)
+        private set
+
     /** Incremented on every volume change so the quick-volume toast restarts its timer. */
     var volumeChangeCount by mutableIntStateOf(0)
         private set
 
     /** A scene is loaded (it may be paused, retrying or showing an error). */
-    val isActive: Boolean get() = request != null
+    val isActive: Boolean get() = request != null && !parked
 
     private val _problems = MutableSharedFlow<FailureKind>(extraBufferCapacity = 4)
 
@@ -141,6 +152,8 @@ class AmbiencePlayback(private val app: AmbienceApp) {
     private var consecutiveFailures = 0
     private var nextJob: Job? = null
     private var visible = true
+    /** Screens (activity instances) currently started; the app is hidden only when none are. */
+    private val shownBy = mutableSetOf<Int>()
     private var resumePositionMs: Long? = null
     /** The current attempt reached READY at least once (so a later wait is a stall, not a start). */
     private var everReady = false
@@ -148,6 +161,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
     init {
         volumePercent = VolumeCurve.clamp(prefs.getInt(KEY_VOLUME_PERCENT, VolumeCurve.DEFAULT_PERCENT))
         spotifyCaption = prefs.getBoolean(KEY_SPOTIFY_CAPTION, true)
+        autoResume = prefs.getBoolean(KEY_AUTO_RESUME, false)
     }
 
     // ---- Commands ---------------------------------------------------------------------------
@@ -164,8 +178,18 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         statusText = null
         consecutiveFailures = 0
         resumePositionMs = null
+        parked = false
         if (visible) begin(next)
         showInfo("${next.title}\n${next.description}")
+    }
+
+    /** A screen closed for good (Back out of the dashboard): unload, unless another screen is up. */
+    fun onScreenFinished(screen: Any) {
+        if (shownBy.isNotEmpty()) {
+            Log.i(TAG, "Screen ${System.identityHashCode(screen).toString(16)} closed; another screen is up, the scene stays")
+            return
+        }
+        stop()
     }
 
     /** Unloads the scene entirely (dashboard "Stop", leaving the app for good). */
@@ -181,10 +205,23 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         overlayVisible = false
         videoPaused = false
         resumePositionMs = null
+        parked = false
     }
 
-    /** The app left the screen: free the player, keep the scene and position for [onAppVisible]. */
-    fun onAppHidden() {
+    /**
+     * A screen stopped. Only when no screen is left started has the app left the screen: then
+     * free the player and keep the scene and position for [onAppVisible]. Counting screens
+     * means a late stop from a copy that already closed can't hide the app while another copy
+     * is up (that left `visible` false, so every later video stayed black: issue #1).
+     */
+    fun onAppHidden(screen: Any) {
+        val id = System.identityHashCode(screen)
+        shownBy.remove(id)
+        if (shownBy.isNotEmpty()) {
+            Log.i(TAG, "Screen ${id.toString(16)} stopped; another screen is still up (${shownBy.size}), playback carries on")
+            return
+        }
+        Log.i(TAG, "Screen ${id.toString(16)} stopped: app hidden")
         visible = false
         handler.removeCallbacksAndMessages(null)
         player?.let { p -> if (p.duration > 0) resumePositionMs = p.currentPosition }
@@ -193,15 +230,44 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         overlayVisible = false
     }
 
-    /** The app is back: carry on with the loaded scene where it was. */
-    fun onAppVisible() {
+    /**
+     * The app is back: carry on with the loaded scene where it was, or (with [autoResume] off)
+     * keep it parked until [resumeParked].
+     */
+    fun onAppVisible(screen: Any) {
+        val id = System.identityHashCode(screen)
+        shownBy += id
+        Log.i(TAG, "Screen ${id.toString(16)} started (${shownBy.size} up)")
         visible = true
         val current = request ?: return
-        if (player == null && error == null) {
-            Log.i(TAG, "Resuming '${current.title}' at ${(resumePositionMs ?: 0) / 1000}s")
-            consecutiveFailures = 0
-            begin(current)
+        if (player == null && error == null && !parked) {
+            if (autoResume) {
+                startAgain(current)
+            } else {
+                parked = true
+                Log.i(TAG, "Back in the app: '${current.title}' waits for Resume at ${(resumePositionMs ?: 0) / 1000}s")
+            }
         }
+    }
+
+    /** Dashboard Resume: start the parked scene where it was left. */
+    fun resumeParked() {
+        if (!parked) return
+        parked = false
+        val current = request ?: return
+        if (visible) startAgain(current)
+    }
+
+    private fun startAgain(current: PlaybackRequest) {
+        Log.i(TAG, "Resuming '${current.title}' at ${(resumePositionMs ?: 0) / 1000}s")
+        consecutiveFailures = 0
+        begin(current)
+    }
+
+    fun toggleAutoResume() {
+        autoResume = !autoResume
+        prefs.edit { putBoolean(KEY_AUTO_RESUME, autoResume) }
+        Log.i(TAG, "Resume on return ${if (autoResume) "on" else "off"}")
     }
 
     fun toggleSpotifyCaption() {
@@ -684,6 +750,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         /** The leveled 0–150% scale (the old 0–200% "video_volume_percent" meant something else). */
         const val KEY_VOLUME_PERCENT = "ambience_level_percent"
         const val KEY_SPOTIFY_CAPTION = "spotify_caption"
+        const val KEY_AUTO_RESUME = "auto_resume"
         const val MAX_RETRIES = 5
         /** How long the video may wait for data before giving up (see [onPlayerState]). */
         const val LOAD_TIMEOUT_MS = 60_000L

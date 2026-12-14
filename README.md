@@ -226,7 +226,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 **Scenes** remember a video, its ambience volume, and the Spotify playlist that was playing when you saved it. Playing a scene resumes that playlist if Spotify has it loaded. (Spotify doesn't let other apps switch playlists, so if a different one is loaded, a note tells you which to start.)
 
-**Settings** (top right of the dashboard): Plex server and library · weather town · Spotify access and the corner caption · theme and automatic season and holiday themes · idle mode delay (1–30 minutes, or off) · sign out.
+**Settings** (top right of the dashboard): Plex server and library · weather town · Spotify access and the corner caption · theme and automatic season and holiday themes · idle mode delay (1–30 minutes, or off) · whether coming back to the app resumes the scene by itself (off by default) · sign out.
 
 ## Privacy
 
