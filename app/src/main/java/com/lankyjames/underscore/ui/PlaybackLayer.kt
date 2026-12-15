@@ -30,6 +30,7 @@ fun PlaybackLayer(
     sleepLabel: String?,
     sleepFading: Boolean,
     onSleepTimer: () -> Unit,
+    sleepDialogOpen: Boolean,
     idleMinutes: Int,
 ) {
     var showHelp by remember { mutableStateOf(false) }
@@ -93,6 +94,7 @@ fun PlaybackLayer(
                 sleepLabel = sleepLabel,
                 onSleepTimer = onSleepTimer,
                 onInfo = { showHelp = true },
+                dialogOpen = showHelp || sleepDialogOpen,
                 onVolumeStep = { playback.setVolume(playback.volumePercent + it) },
                 onTogglePause = playback::togglePause,
                 onSeekBy = playback::seekBy,

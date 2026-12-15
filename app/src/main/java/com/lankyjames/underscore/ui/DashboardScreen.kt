@@ -71,6 +71,7 @@ import androidx.tv.material3.Text
 import com.lankyjames.underscore.history.SceneUsage
 import com.lankyjames.underscore.playback.AmbiencePlayback
 import com.lankyjames.underscore.weather.WeatherNow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -114,8 +115,14 @@ fun DashboardScreen(
     var sceneMenu by remember { mutableStateOf<SavedScene?>(null) }
     // A deleted scene's card took focus with it: land on the first scene, or the hero.
     var sceneCount by remember { mutableIntStateOf(scenes.size) }
+    /** The hero's scroll to the top of the page, while it runs. */
+    var toTop by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(scenes.size) {
-        if (scenes.size < sceneCount) focusWhenReady(if (scenes.isNotEmpty()) firstScene else heroButton)
+        if (scenes.size < sceneCount) {
+            // Focus passed through the hero on its way here: its scroll would leave the card cut off.
+            if (scenes.isNotEmpty()) toTop?.cancel()
+            focusWhenReady(if (scenes.isNotEmpty()) firstScene else heroButton)
+        }
         sceneCount = scenes.size
     }
     sceneMenu?.let { scene ->
@@ -168,7 +175,14 @@ fun DashboardScreen(
             // Back at the top row: show the whole page top, not just enough to see the button.
             modifier = Modifier
                 .padding(horizontal = 12.dp)
-                .onFocusChanged { if (it.hasFocus) scope.launch { scroll.animateScrollTo(0) } },
+                .onFocusChanged {
+                    if (!it.hasFocus) return@onFocusChanged
+                    toTop?.cancel()
+                    toTop = scope.launch {
+                        withFrameNanos { } // after the focused button's own, shorter scroll, which would cancel this one
+                        scroll.animateScrollTo(0)
+                    }
+                },
             state = state,
             playback = playback,
             last = recent.firstOrNull(),
@@ -598,7 +612,7 @@ private fun LibraryCard(title: String, kind: String, panel: Color, onClick: () -
  * below lands on the last-focused item, or [first] the first time.
  */
 @OptIn(ExperimentalComposeUiApi::class)
-private fun Modifier.dpadRow(first: FocusRequester? = null): Modifier =
+internal fun Modifier.dpadRow(first: FocusRequester? = null): Modifier =
     focusProperties {
         exit = { direction ->
             if (direction == FocusDirection.Left || direction == FocusDirection.Right) FocusRequester.Cancel else FocusRequester.Default

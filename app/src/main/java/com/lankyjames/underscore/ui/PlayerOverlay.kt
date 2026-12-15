@@ -99,6 +99,8 @@ fun PlaybackOverlay(
     sleepLabel: String?,
     onSleepTimer: () -> Unit,
     onInfo: () -> Unit,
+    /** Help or the sleep timer menu is open on top: stay up, and start the hide timer over after. */
+    dialogOpen: Boolean,
     onVolumeStep: (Int) -> Unit,
     onTogglePause: () -> Unit,
     onSeekBy: (Long) -> Unit,
@@ -113,7 +115,8 @@ fun PlaybackOverlay(
     /** Name of the focused symbol button, shown in the hint line. */
     var focusedName by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(lastKeyAt, title) {
+    LaunchedEffect(lastKeyAt, title, dialogOpen) {
+        if (dialogOpen) return@LaunchedEffect
         delay(OVERLAY_TIMEOUT_MS)
         onTimeout()
     }
@@ -147,7 +150,7 @@ fun PlaybackOverlay(
         val track = { name: String -> Modifier.onFocusChanged { if (it.isFocused) focusedName = name } }
         // The video controls: large, on their own row, play/pause biggest with a ring.
         Row(
-            modifier = Modifier.align(Alignment.CenterHorizontally),
+            modifier = Modifier.align(Alignment.CenterHorizontally).dpadRow(),
             horizontalArrangement = Arrangement.spacedBy(36.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -185,6 +188,7 @@ fun PlaybackOverlay(
         Row(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
+                .dpadRow()
                 .background(OverlayText.copy(alpha = 0.07f), RoundedCornerShape(28.dp))
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -195,7 +199,7 @@ fun PlaybackOverlay(
             SymbolButton(onClick = onInfo, size = small, restAlpha = UtilityAlpha, modifier = track("Controls and features")) { tint ->
                 Icon(PlayerIcons.Info, contentDescription = "Controls and features", tint = tint, modifier = glyph)
             }
-            SymbolButton(onClick = onSleepTimer, size = small, restAlpha = UtilityAlpha, modifier = track(sleepLabel?.let { "Sleep timer: $it" } ?: "Sleep timer")) { tint ->
+            SymbolButton(onClick = onSleepTimer, size = small, restAlpha = UtilityAlpha, modifier = track(SLEEP_TIMER)) { tint ->
                 Icon(PlayerIcons.Sleep, contentDescription = "Sleep timer", tint = if (sleepLabel != null && tint != Ink) Amber else tint, modifier = glyph)
             }
             if (onSaveScene != null) {
@@ -221,7 +225,11 @@ fun PlaybackOverlay(
         Spacer(Modifier.height(12.dp))
         // What the focused button does (the Info button explains everything else).
         Text(
-            busyText ?: focusedName ?: " ",
+            busyText
+                // Live, not set on focus: it counts down, and shows a time just picked in the menu.
+                ?: sleepLabel?.takeIf { focusedName == SLEEP_TIMER }?.let { "$SLEEP_TIMER: $it" }
+                ?: focusedName
+                ?: " ",
             style = MaterialTheme.typography.titleSmall,
             color = if (busyText != null) Amber else AmbienceTokens.HintText.copy(alpha = 0.8f),
             modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -231,6 +239,9 @@ fun PlaybackOverlay(
 
 /** Resting glyph strength for the small utility buttons, quieter than the video controls. */
 private const val UtilityAlpha = 0.6f
+
+/** The sleep timer button's name in the hint line (the time left is added while one runs). */
+private const val SLEEP_TIMER = "Sleep timer"
 
 private val Ink: Color get() = AmbiencePalette.Pine
 

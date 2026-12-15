@@ -71,6 +71,7 @@ import com.lankyjames.underscore.ui.ProblemScreen
 import com.lankyjames.underscore.ui.ServerPickerScreen
 import com.lankyjames.underscore.ui.SettingsScreen
 import com.lankyjames.underscore.ui.SignInScreen
+import com.lankyjames.underscore.ui.SignOutDialog
 import com.lankyjames.underscore.ui.UiState
 
 /**
@@ -94,13 +95,17 @@ class MainActivity : ComponentActivity() {
     private val sleepTimer by lazy { (application as AmbienceApp).sleepTimer }
     private var sleepDialog by mutableStateOf(false)
     private var themeDialog by mutableStateOf(false)
+    private var signOutDialog by mutableStateOf(false)
 
     /** Idle mode: last button press (uptime ms), and whether the dashboard has gone idle. */
     private var lastInputAt by mutableLongStateOf(SystemClock.uptimeMillis())
     private var idle by mutableStateOf(false)
 
-    /** The key that woke the dashboard: its key-up is swallowed too. */
-    private var wakeKey: Int? = null
+    /**
+     * A key whose press already did its job (woke the dashboard, opened the overlay): the rest
+     * of that press, its repeats and key-up, is swallowed so it can't act on what now has focus.
+     */
+    private var spentKey: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -184,6 +189,7 @@ class MainActivity : ComponentActivity() {
                             sleepLabel = sleepLabel,
                             sleepFading = sleepTimer.fading,
                             onSleepTimer = { sleepDialog = true },
+                            sleepDialogOpen = sleepDialog,
                             idleMinutes = uiPrefs.idleMinutes,
                         )
                     } else {
@@ -235,6 +241,12 @@ class MainActivity : ComponentActivity() {
                                 onPick = uiPrefs::setTheme,
                                 onDismiss = { themeDialog = false },
                             )
+                        }
+                    }
+
+                    if (signOutDialog) {
+                        CompositionLocalProvider(LocalUserActivity provides ::noteInput) {
+                            SignOutDialog(onSignOut = viewModel::signOut, onDismiss = { signOutDialog = false })
                         }
                     }
 
@@ -302,7 +314,7 @@ class MainActivity : ComponentActivity() {
                 when (action) {
                     ProblemAction.RETRY -> viewModel.retry()
                     ProblemAction.CHANGE_SERVER -> viewModel.changeServer()
-                    ProblemAction.SIGN_OUT -> viewModel.signOut()
+                    ProblemAction.SIGN_OUT -> signOutDialog = true
                 }
             }
             is UiState.Home -> DashboardScreen(
@@ -351,14 +363,14 @@ class MainActivity : ComponentActivity() {
                     seasonalThemes = uiPrefs.seasonalThemes,
                     onOpenThemes = { themeDialog = true },
                     onToggleSeasonal = uiPrefs::toggleSeasonalThemes,
-                    onSignOut = viewModel::signOut,
+                    onSignOut = { signOutDialog = true },
                 )
             }
             is UiState.PickServer -> ServerPickerScreen(
                 state = state,
                 onPick = viewModel::pickServer,
                 onRefresh = viewModel::refreshServers,
-                onSignOut = viewModel::signOut,
+                onSignOut = { signOutDialog = true },
                 onCancel = viewModel::cancelServerPicker,
             )
             is UiState.PickLibrary -> LibraryPickerScreen(
@@ -393,13 +405,15 @@ class MainActivity : ComponentActivity() {
         noteInput()
         if (event.action == KeyEvent.ACTION_DOWN && idle) {
             idle = false
-            wakeKey = event.keyCode
+            spentKey = event.keyCode
             Log.i("Underscore", "Idle: woken by a button press")
             return true
         }
-        if (wakeKey == event.keyCode) {
-            if (event.action == KeyEvent.ACTION_UP) wakeKey = null
-            return true
+        if (spentKey == event.keyCode) {
+            // A fresh key-down means the old press's key-up never reached us: let it through.
+            val newPress = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+            if (newPress || event.action == KeyEvent.ACTION_UP) spentKey = null
+            if (!newPress) return true
         }
         return super.dispatchKeyEvent(event)
     }
@@ -438,7 +452,10 @@ class MainActivity : ComponentActivity() {
         val panelOpen = playback.overlayVisible || playback.error != null
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_MENU -> {
-                if (!panelOpen) playback.overlayVisible = true
+                if (!panelOpen) {
+                    playback.overlayVisible = true
+                    spentKey = keyCode // held a little long, the rest would press play/pause
+                }
                 return true
             }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> return true

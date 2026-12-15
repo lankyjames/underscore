@@ -250,10 +250,11 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         }
     }
 
-    /** Dashboard Resume: start the parked scene where it was left. */
+    /** Dashboard Resume: start the parked scene where it was left, playing even if it was paused then. */
     fun resumeParked() {
         if (!parked) return
         parked = false
+        videoPaused = false
         val current = request ?: return
         if (visible) startAgain(current)
     }
