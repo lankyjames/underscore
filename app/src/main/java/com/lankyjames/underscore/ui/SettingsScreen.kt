@@ -199,7 +199,7 @@ fun SettingsScreen(
                 selected = false,
                 onClick = onToggleSeasonal,
                 headlineContent = { Text("Season and holiday themes automatically") },
-                supportingContent = { Text("Spring and Summer through their seasons, and 16 holidays on their own dates, from New Year's Eve to Winter Holidays. Your theme shows the rest of the year. Theme, above, lists the dates.") },
+                supportingContent = { Text("Spring and Summer through their seasons, and 16 holidays on their own dates, from New Year's Eve to Yule. Your theme shows the rest of the year. Theme, above, lists the dates.") },
                 trailingContent = { Switch(checked = seasonalThemes, onCheckedChange = null) },
             )
 

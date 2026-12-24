@@ -31,6 +31,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ColorFilter
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -91,7 +93,14 @@ fun StartupScreen(message: String) {
             )
         }
         Column(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp),
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp).drawBehind {
+                // Quiets a holiday scene behind the status, so the words stay easy to read.
+                val shade = AmbiencePalette.Pine
+                scale(1f, 0.24f) {
+                    val r = maxOf(size.width * 0.72f, 190.dp.toPx())
+                    drawCircle(Brush.radialGradient(0f to shade.copy(alpha = 0.88f), 0.6f to shade.copy(alpha = 0.7f), 1f to shade.copy(alpha = 0f), center = center, radius = r), r)
+                }
+            },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             AnimatedContent(

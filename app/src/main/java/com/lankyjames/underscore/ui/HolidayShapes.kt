@@ -72,32 +72,108 @@ internal fun DrawScope.confetti(layout: Layout, t: Float, colors: List<Color>, c
     }
 }
 
-/** New Year's Day: the first sunrise, low behind two snowy hills. */
-internal fun DrawScope.firstLight(t: Float, sun: Color, ground: Color, snow: Color, withSun: Boolean) {
-    if (withSun) {
-        val c = Offset(size.width * 0.72f, size.height * 0.88f)
-        val breathe = 0.88f + 0.12f * sin(t * 0.35f)
-        val r = size.width * 0.27f
-        drawCircle(
-            Brush.radialGradient(
-                0f to sun.copy(alpha = 0.42f * breathe),
-                0.22f to sun.copy(alpha = 0.24f * breathe),
-                1f to sun.copy(alpha = 0f),
-                center = c,
-                radius = r,
-            ),
-            r,
-            c,
-        )
-        drawCircle(sun.copy(alpha = 0.34f * breathe), 34 * density, c)
+/**
+ * New Year's Day: the year's first sunrise. The sky warms from rose to gold and long beams fan out,
+ * turning slowly. On the startup screen the beams come from the logo's sun instead of a second one.
+ */
+internal fun DrawScope.firstLight(t: Float, gold: Color, rose: Color, ground: Color, startup: Boolean) {
+    val breathe = 0.9f + 0.1f * sin(t * 0.35f)
+    drawRect(
+        Brush.verticalGradient(
+            0.45f to rose.copy(alpha = 0f),
+            0.78f to lerp(rose, ground, 0.2f).copy(alpha = 0.2f),
+            1f to gold.copy(alpha = 0.3f),
+        ),
+    )
+    // The logo's sun: see CozyScene.
+    val c = if (startup) Offset(size.width / 2 - 23 * density, size.height * 0.42f - 59 * density) else Offset(size.width * 0.7f, size.height * 0.86f)
+    val reach = size.width * 0.62f
+    val inner = if (startup) 46 * density else 0f
+    val light = Brush.radialGradient(0f to gold.copy(alpha = 0.26f * breathe), 0.45f to gold.copy(alpha = 0.1f * breathe), 1f to gold.copy(alpha = 0f), center = c, radius = reach)
+    val count = 18
+    for (k in 0 until count) { // one simple shape per beam: a single big path drops frames at 4K
+        val a = k * 2 * PI.toFloat() / count + t * 0.02f
+        val half = (if (k % 2 == 0) 0.075f else 0.04f) * (1f + 0.15f * sin(t * 0.3f + k))
+        val beam = Path().apply {
+            moveTo(c.x + inner * cos(a - half), c.y + inner * sin(a - half))
+            lineTo(c.x + reach * cos(a - half), c.y + reach * sin(a - half))
+            lineTo(c.x + reach * cos(a + half), c.y + reach * sin(a + half))
+            lineTo(c.x + inner * cos(a + half), c.y + inner * sin(a + half))
+            close()
+        }
+        drawPath(beam, light)
     }
-    // Solid, not see-through, so the sun sits behind them.
-    hill(0.87f, 0.030f, 1.3f, 0.4f, lerp(ground, snow, 0.07f))
-    hill(0.93f, 0.028f, 1.7f, 2.6f, lerp(ground, snow, 0.12f))
+    if (startup) return
+    val glow = size.width * 0.3f
+    drawCircle(
+        Brush.radialGradient(0f to gold.copy(alpha = 0.5f * breathe), 0.3f to rose.copy(alpha = 0.24f * breathe), 1f to rose.copy(alpha = 0f), center = c, radius = glow),
+        glow,
+        c,
+    )
+    drawCircle(lerp(ground, gold, 0.8f), 46 * density, c)
+}
+
+/** New Year's Day: rolling hills catching the first light. Solid, so the sun and balloons rise from behind them. */
+internal fun DrawScope.foothills(gold: Color, rose: Color, ground: Color) {
+    hill(0.885f, 0.028f, 1.3f, 0.4f, lerp(ground, rose, 0.2f))
+    hill(0.945f, 0.024f, 1.7f, 2.6f, lerp(ground, gold, 0.13f))
+}
+
+/** New Year's Day: hot-air balloons lifting off over the hills, off to see the year. */
+internal fun DrawScope.balloons(t: Float, colors: List<Color>, light: Color, ground: Color) {
+    // Four ride the wind just above the hills, evenly spaced, so there are always some in view
+    // (the cards cover the middle of the dashboard); four climb away. Place, height, size, speed.
+    val riding = listOf(
+        floatArrayOf(0.42f, 0.725f, 33f, 0.0040f), floatArrayOf(0.74f, 0.775f, 22f, 0.0040f),
+        floatArrayOf(1.02f, 0.735f, 29f, 0.0040f), floatArrayOf(0.12f, 0.765f, 24f, 0.0040f),
+    )
+    val climbing = listOf(
+        floatArrayOf(0.88f, 0.30f, 42f, 0.0042f), floatArrayOf(0.56f, 0.06f, 26f, 0.0052f),
+        floatArrayOf(0.36f, 0.82f, 25f, 0.0050f), floatArrayOf(0.975f, 0.62f, 27f, 0.0046f),
+    )
+    (riding + climbing).forEachIndexed { i, (place, height, r0, speed) ->
+        val r = r0 * density
+        val sway = sin(t * 0.12f + i * 2f) * 14 * density
+        val bob = sin(t * 0.4f + i) * 3 * density
+        val c = if (i < riding.size) {
+            Offset(((place + t * speed) % 1.24f - 0.12f) * size.width, height * size.height + bob * 2)
+        } else {
+            Offset(place * size.width + sway, size.height * (1.02f - 1.2f * ((height + t * speed) % 1f)) + bob)
+        }
+        val base = colors[(i + i / 4) % colors.size]
+        val dark = lerp(ground, base, 0.4f)
+        val pale = lerp(ground, lerp(base, light, 0.4f), 0.52f)
+        rotate(sin(t * 0.3f + i * 1.7f) * 2.5f, pivot = c) {
+            val neck = c.y + r * 1.32f
+            val envelope = Path().apply {
+                moveTo(c.x - r * 0.2f, neck)
+                cubicTo(c.x - r * 0.42f, c.y + r * 0.9f, c.x - r, c.y + r * 0.62f, c.x - r, c.y)
+                cubicTo(c.x - r, c.y - r * 1.33f, c.x + r, c.y - r * 1.33f, c.x + r, c.y)
+                cubicTo(c.x + r, c.y + r * 0.62f, c.x + r * 0.42f, c.y + r * 0.9f, c.x + r * 0.2f, neck)
+                close()
+            }
+            drawPath(envelope, dark)
+            run { // panels, narrowing toward the edges as if round
+                for ((left, right) in listOf(-0.84f to -0.54f, -0.2f to 0.2f, 0.54f to 0.84f)) {
+                    val gore = Path().apply {
+                        moveTo(c.x, c.y - r)
+                        cubicTo(c.x + left * r * 1.3f, c.y - r * 0.75f, c.x + left * r * 1.25f, c.y + r * 0.4f, c.x + left * r * 0.24f, neck)
+                        lineTo(c.x + right * r * 0.24f, neck)
+                        cubicTo(c.x + right * r * 1.25f, c.y + r * 0.4f, c.x + right * r * 1.3f, c.y - r * 0.75f, c.x, c.y - r)
+                        close()
+                    }
+                    drawPath(gore, pale)
+                }
+            }
+            val basket = Offset(c.x - r * 0.17f, c.y + r * 1.62f)
+            for (side in listOf(-1f, 1f)) drawLine(pale, Offset(c.x + side * r * 0.18f, neck), Offset(c.x + side * r * 0.15f, basket.y), density)
+            drawRect(pale, basket, Size(r * 0.34f, r * 0.26f))
+        }
+    }
 }
 
 /** A smooth hill across the whole width: [level] and [height] are fractions of the screen's height. */
-private fun DrawScope.hill(level: Float, height: Float, crests: Float, phase: Float, color: Color) {
+internal fun DrawScope.hill(level: Float, height: Float, crests: Float, phase: Float, color: Color) {
     val path = Path().apply {
         moveTo(0f, size.height)
         for (i in 0..48) {
@@ -112,7 +188,7 @@ private fun DrawScope.hill(level: Float, height: Float, crests: Float, phase: Fl
 }
 
 /** A heart with its point at [tip], [s] tall, opening upward. */
-private fun heart(tip: Offset, s: Float): Path = Path().apply {
+internal fun heart(tip: Offset, s: Float): Path = Path().apply {
     moveTo(tip.x, tip.y)
     cubicTo(tip.x - s * 0.95f, tip.y - s * 0.55f, tip.x - s * 0.5f, tip.y - s * 1.2f, tip.x, tip.y - s * 0.72f)
     cubicTo(tip.x + s * 0.5f, tip.y - s * 1.2f, tip.x + s * 0.95f, tip.y - s * 0.55f, tip.x, tip.y)
@@ -132,7 +208,7 @@ internal fun DrawScope.hearts(layout: Layout, t: Float, fill: Color, line: Color
     }
 }
 
-/** St. Patrick's Day: a patch of clover along the bottom, one of them with four leaves. */
+/** Ancient Ireland: a patch of clover along the bottom, one of them with four leaves. */
 internal fun DrawScope.clover(t: Float, leaf: Color, lucky: Color) {
     val count = 34
     for (i in 0 until count) {
@@ -177,7 +253,7 @@ internal fun DrawScope.grass(t: Float, color: Color) {
     }
 }
 
-/** Easter: painted eggs tucked into the grass. */
+/** Ostara: painted eggs tucked into the grass. */
 internal fun DrawScope.eggs(colors: List<Color>, paint: Color) {
     val spots = listOf(
         floatArrayOf(0.05f, 1f, -12f), floatArrayOf(0.105f, 0.78f, 9f), floatArrayOf(0.44f, 0.7f, -7f),
@@ -216,7 +292,7 @@ internal fun DrawScope.eggs(colors: List<Color>, paint: Color) {
     }
 }
 
-/** Easter: a few butterflies wandering across, wings opening and closing. */
+/** Ostara: a few butterflies wandering across, wings opening and closing. */
 internal fun DrawScope.butterflies(layout: Layout, t: Float, colors: List<Color>) {
     layout.bats.forEachIndexed { i, (x0, y0, span, speed) ->
         val x = ((x0 + t * speed) % 1.2f - 0.1f) * size.width
@@ -306,37 +382,16 @@ internal fun DrawScope.poppies(t: Float, petal: Color, stem: Color, heart: Color
         val h = (30 + 66 * rnd) * density
         val head = Offset(x + sin(t * 0.35f + i * 0.5f) * 6 * density, size.height - h)
         val r = (8 + 5 * ((rnd * 7f) % 1f)) * density
-        val path = Path().apply {
-            moveTo(x, size.height)
-            quadraticTo(x, size.height - h * 0.55f, head.x, head.y)
+        val bend = Offset(x + (head.x - x) * 0.3f, size.height - h * 0.55f)
+        drawLine(stem, Offset(x, size.height), bend, 1.8f * density, StrokeCap.Round)
+        drawLine(stem, bend, head, 1.8f * density, StrokeCap.Round)
+        // The petal color is solid, so the four overlap without seams.
+        for (k in 0 until 4) {
+            val a = k * PI / 2 + 0.6 + rnd
+            drawCircle(petal, r * 0.72f, Offset(head.x + r * 0.5f * cos(a).toFloat(), head.y + r * 0.42f * sin(a).toFloat()))
         }
-        drawPath(path, stem, style = Stroke(1.8f * density, cap = StrokeCap.Round))
-        // One outline for the four petals: overlapping see-through circles would show their seams.
-        val petals = Path().apply {
-            for (k in 0 until 4) {
-                val a = k * PI / 2 + 0.6 + rnd
-                addOval(Rect(Offset(head.x + r * 0.5f * cos(a).toFloat(), head.y + r * 0.42f * sin(a).toFloat()), r * 0.72f))
-            }
-        }
-        drawPath(petals, petal)
         drawCircle(heart, r * 0.3f, head)
     }
-}
-
-/** Juneteenth: a bright star over a new horizon, its burst slowly opening. */
-internal fun DrawScope.newStar(t: Float, star: Color, ground: Color, faint: Color) {
-    val r = size.width * 0.95f
-    drawCircle(lerp(ground, faint, 0.09f), r, Offset(size.width / 2, size.height * 0.9f + r))
-    val c = Offset(size.width * 0.72f, size.height * 0.8f)
-    val breathe = 0.85f + 0.15f * sin(t * 0.5f)
-    drawCircle(Brush.radialGradient(listOf(star.copy(alpha = 0.26f * breathe), star.copy(alpha = 0f)), c, 130 * density), 130 * density, c)
-    for (i in 0 until 12) {
-        val a = i * PI / 6 - PI / 2 + PI / 12
-        val reach = (if (i % 2 == 0) 74 else 58) * density * (0.94f + 0.06f * sin(t * 0.6f + i))
-        val dir = Offset(cos(a).toFloat(), sin(a).toFloat())
-        drawLine(star.copy(alpha = 0.26f * breathe), c + dir * (38 * density), c + dir * reach, 2.6f * density, StrokeCap.Round)
-    }
-    drawPath(star(c, 25 * density), star.copy(alpha = 0.5f * breathe))
 }
 
 /** Veterans Day: broad stripes along the bottom, rolling like cloth in a light wind. */

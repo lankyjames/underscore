@@ -221,7 +221,7 @@ class MainActivity : ComponentActivity() {
                                     ),
                                 ) {
                                     // Holiday shapes behind the screens, but not over a playing scene.
-                                    if (!overVideo) HolidayBackdrop(Themes.active.decorations, Modifier.fillMaxSize())
+                                    if (!overVideo) HolidayBackdrop(Themes.active.decorations, Modifier.fillMaxSize(), captions = state is UiState.Home)
                                     CompositionLocalProvider(LocalUserActivity provides ::noteInput) {
                                         Screen(state, recent, scenes, weather, nowPlaying, spotifyAccess, stats, serverStatus, spotifyRecent)
                                     }

@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.rememberTextMeasurer
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -26,22 +27,21 @@ import kotlin.random.Random
 
 /** Which simple shapes a holiday theme scatters behind the screens. */
 enum class Decorations {
-    NONE, WINTER, HALLOWEEN, DAWN, FIREWORKS, SUMMER, LANDSCAPE, LEAVES, BLOSSOMS, FIREFLIES,
+    NONE, WINTER, HALLOWEEN, DAWN, FIREWORKS, LABOR, LANDSCAPE, LEAVES, BLOSSOMS, FIREFLIES,
     CELEBRATION, FIRST_LIGHT, HEARTS, CLOVER, EGGS, PLANET, POPPIES, NEW_STAR, STRIPES,
 }
 
 /**
- * Low-detail holiday shapes behind the screens: a treeline and slow snowflakes (winter),
- * pumpkins and drifting bats (Halloween), a sunrise with soft rays (MLK Day), slow fireworks
- * (Independence Day), waves and gulls (Labor Day), mountain ridges (Indigenous Peoples' Day), falling
- * leaves (Thanksgiving), and the ones in HolidayShapes.kt; faint stars for all. Faint on purpose (the screens'
+ * Low-detail holiday scenes behind the screens. Each one shows what the day is about, and holidays
+ * with older seasonal roots show those (Samhain, Yule, Ostara). The scenes are in HolidayScenes.kt
+ * and HolidayShapes.kt; faint stars for all. Faint on purpose (the screens'
  * text sits on top), and slowly moving so nothing stays put on an OLED for hours. Only the
  * draw phase reads the clock, so it never recomposes the screen above it.
  *
- * [snow] false leaves the snowflakes out (the startup scene already has its own snow).
+ * [snow] false leaves the snowflakes out (the startup scene already has its own snow). [captions] false leaves out a scene's words, for screens whose own text would run into them.
  */
 @Composable
-fun HolidayBackdrop(decorations: Decorations, modifier: Modifier = Modifier, snow: Boolean = true) {
+fun HolidayBackdrop(decorations: Decorations, modifier: Modifier = Modifier, snow: Boolean = true, captions: Boolean = true) {
     if (decorations == Decorations.NONE) return
     var time by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
@@ -49,52 +49,86 @@ fun HolidayBackdrop(decorations: Decorations, modifier: Modifier = Modifier, sno
         while (true) withFrameNanos { time = (it - start) / 1_000_000_000f }
     }
     val layout = remember(decorations) { Layout(Random(if (decorations == Decorations.WINTER) 21 else 31)) }
+    val measurer = rememberTextMeasurer(cacheSize = 40).takeIf { captions }
     Canvas(modifier) {
         val t = time
         val faint = AmbiencePalette.Linen
+        val ground = AmbiencePalette.Pine
+        val people = lerp(ground, faint, 0.25f)
         stars(layout, t, faint.copy(alpha = 0.10f))
         when (decorations) {
             Decorations.WINTER -> {
+                solsticeSun(t, AmbiencePalette.Flame)
                 treeline(faint.copy(alpha = 0.07f))
+                yuleLog(t, AmbiencePalette.Flame, lerp(AmbiencePalette.Coral, AmbiencePalette.Flame, 0.35f), lerp(AmbiencePalette.Coral, faint, 0.15f), ground)
                 if (snow) snowflakes(layout, t, faint.copy(alpha = 0.10f))
             }
             Decorations.HALLOWEEN -> {
                 pumpkins(AmbiencePalette.Ember.copy(alpha = 0.16f), AmbiencePalette.Sage.copy(alpha = 0.14f))
                 bats(layout, t, AmbiencePalette.Mist.copy(alpha = 0.2f))
+                samhain(t, AmbiencePalette.Flame, AmbiencePalette.Ember, faint, ground)
             }
-            Decorations.DAWN -> dawn(t, AmbiencePalette.Ember)
-            Decorations.FIREWORKS -> fireworks(t, listOf(AmbiencePalette.Ember, AmbiencePalette.Linen, AmbiencePalette.Mist))
-            Decorations.SUMMER -> {
-                waves(t, faint)
-                gulls(layout, t, AmbiencePalette.Mist.copy(alpha = 0.2f))
+            Decorations.DAWN -> {
+                dawn(t, AmbiencePalette.Ember)
+                march(t, people)
             }
-            Decorations.LANDSCAPE -> landscape(faint)
-            Decorations.LEAVES -> leaves(layout, t, listOf(AmbiencePalette.Ember.copy(alpha = 0.18f), AmbiencePalette.Coral.copy(alpha = 0.15f)))
+            Decorations.FIREWORKS -> {
+                fireworks(t, listOf(AmbiencePalette.Ember, AmbiencePalette.Linen, AmbiencePalette.Mist))
+                thirteen(t, measurer, faint)
+            }
+            Decorations.LABOR -> labor(t, measurer, people, lerp(ground, AmbiencePalette.Ember, 0.42f), lerp(ground, AmbiencePalette.Mist, 0.28f), faint.copy(alpha = 0.55f))
+            Decorations.LANDSCAPE -> {
+                landscape(faint)
+                peoples(t, measurer, people, AmbiencePalette.Ember.copy(alpha = 0.62f))
+            }
+            Decorations.LEAVES -> {
+                leaves(layout, t, listOf(AmbiencePalette.Ember.copy(alpha = 0.18f), AmbiencePalette.Coral.copy(alpha = 0.15f)))
+                sharedTable(t, people, lerp(ground, AmbiencePalette.Ember, 0.34f), lerp(ground, faint, 0.42f), AmbiencePalette.Flame, listOf(AmbiencePalette.Ember, AmbiencePalette.Coral, AmbiencePalette.Sage).map { lerp(ground, it, 0.5f) })
+            }
             Decorations.BLOSSOMS -> blossoms(layout, t, AmbiencePalette.Ember.copy(alpha = 0.34f), faint.copy(alpha = 0.22f))
             Decorations.FIREFLIES -> fireflies(layout, t, AmbiencePalette.Ember, faint.copy(alpha = 0.09f))
             Decorations.CELEBRATION -> {
                 val gold = AmbiencePalette.Ember
                 fireworks(t, listOf(gold, AmbiencePalette.Linen, AmbiencePalette.Mist), strength = 0.3f)
                 skyline(layout, t, faint.copy(alpha = 0.055f), gold.copy(alpha = 0.3f))
+                clockTower(java.time.LocalTime.now(), lerp(ground, faint, 0.11f), lerp(ground, gold, 0.62f), ground)
                 confetti(layout, t, listOf(gold.copy(alpha = 0.34f), faint.copy(alpha = 0.2f), AmbiencePalette.Mist.copy(alpha = 0.24f)), count = 30)
             }
             Decorations.FIRST_LIGHT -> {
-                // The startup screen (no snow) has the logo's sun already.
-                firstLight(t, AmbiencePalette.Ember, AmbiencePalette.Pine, faint, withSun = snow)
-                // The last of the night before, still coming down.
-                confetti(layout, t * 0.6f, listOf(AmbiencePalette.Ember.copy(alpha = 0.22f), faint.copy(alpha = 0.15f)), count = 7)
+                val gold = AmbiencePalette.Ember
+                val rose = AmbiencePalette.Coral
+                // On the startup screen (no snow) the logo's own sun is the one rising.
+                firstLight(t, gold, rose, AmbiencePalette.Pine, startup = !snow)
+                balloons(t, listOf(gold, rose, AmbiencePalette.Sage, AmbiencePalette.Mist), faint, AmbiencePalette.Pine)
+                foothills(gold, rose, AmbiencePalette.Pine)
+                gulls(layout, t, faint.copy(alpha = 0.2f))
+                confetti(layout, t, listOf(gold.copy(alpha = 0.42f), rose.copy(alpha = 0.36f), faint.copy(alpha = 0.28f)), count = 26)
             }
-            Decorations.HEARTS -> hearts(layout, t, AmbiencePalette.Ember.copy(alpha = 0.2f), faint.copy(alpha = 0.18f))
-            Decorations.CLOVER -> clover(t, AmbiencePalette.Ember.copy(alpha = 0.17f), AmbiencePalette.Ember.copy(alpha = 0.45f))
+            Decorations.HEARTS -> {
+                hearts(layout, t, AmbiencePalette.Ember.copy(alpha = 0.2f), faint.copy(alpha = 0.18f))
+                lovebirds(t, lerp(ground, AmbiencePalette.Ember, 0.55f), lerp(ground, faint, 0.42f), lerp(ground, AmbiencePalette.Mist, 0.24f), AmbiencePalette.Ember.copy(alpha = 0.7f))
+            }
+            Decorations.CLOVER -> {
+                standingStones(lerp(ground, faint, 0.22f), lerp(ground, AmbiencePalette.Ember, 0.75f), lerp(ground, AmbiencePalette.Ember, 0.13f), lerp(ground, AmbiencePalette.Ember, 0.08f))
+                clover(t, AmbiencePalette.Ember.copy(alpha = 0.17f), AmbiencePalette.Ember.copy(alpha = 0.45f))
+            }
             Decorations.EGGS -> {
+                equinox(t, AmbiencePalette.Flame, AmbiencePalette.Mist)
+                hare(t, lerp(ground, faint, 0.26f))
                 eggs(listOf(AmbiencePalette.Ember, AmbiencePalette.Sage, AmbiencePalette.Coral).map { lerp(AmbiencePalette.Pine, it, 0.34f) }, faint.copy(alpha = 0.22f))
                 grass(t, AmbiencePalette.Sage.copy(alpha = 0.13f))
                 butterflies(layout, t, listOf(AmbiencePalette.Ember.copy(alpha = 0.24f), faint.copy(alpha = 0.16f)))
             }
             Decorations.PLANET -> planet(t, AmbiencePalette.Ember, AmbiencePalette.Sage.copy(alpha = 0.13f), faint.copy(alpha = 0.08f), AmbiencePalette.Pine)
-            Decorations.POPPIES -> poppies(t, AmbiencePalette.Ember.copy(alpha = 0.3f), AmbiencePalette.Sage.copy(alpha = 0.16f), AmbiencePalette.Pine.copy(alpha = 0.7f))
-            Decorations.NEW_STAR -> newStar(t, AmbiencePalette.Ember, AmbiencePalette.Pine, faint)
-            Decorations.STRIPES -> stripes(t, AmbiencePalette.Ember.copy(alpha = 0.13f), faint.copy(alpha = 0.06f))
+            Decorations.POPPIES -> {
+                remembrance(t, lerp(ground, faint, 0.2f), lerp(ground, faint, 0.45f), lerp(ground, AmbiencePalette.Ember, 0.75f), lerp(ground, faint, 0.75f))
+                poppies(t, lerp(ground, AmbiencePalette.Ember, 0.42f), lerp(ground, AmbiencePalette.Sage, 0.24f), lerp(ground, AmbiencePalette.Ember, 0.12f))
+            }
+            Decorations.NEW_STAR -> juneteenth(t, measurer, faint, AmbiencePalette.Ember, AmbiencePalette.Mist, ground)
+            Decorations.STRIPES -> {
+                stripes(t, AmbiencePalette.Ember.copy(alpha = 0.13f), faint.copy(alpha = 0.06f))
+                thanks(t, measurer, faint)
+            }
             Decorations.NONE -> Unit
         }
     }
@@ -298,23 +332,6 @@ private fun DrawScope.fireworks(t: Float, colors: List<Color>, strength: Float =
             drawLine(color, Offset(c.x + dx * radius * 0.45f, c.y + dy * radius * 0.45f), Offset(c.x + dx * radius, c.y + dy * radius), strokeWidth = 2 * density, cap = StrokeCap.Round)
             drawCircle(color, 2.4f * density, Offset(c.x + dx * radius * 1.08f, c.y + dy * radius * 1.08f))
         }
-    }
-}
-
-/** Labor Day: three gentle waves along the bottom. */
-private fun DrawScope.waves(t: Float, color: Color) {
-    for (row in 0 until 3) {
-        val y = size.height - (22 + row * 26) * density
-        val amp = (6 - row) * density
-        val direction = if (row % 2 == 0) 1f else -1f
-        val path = Path()
-        val steps = 80
-        for (i in 0..steps) {
-            val f = i / steps.toFloat()
-            val yy = y - amp * sin(f * 9f * PI.toFloat() + t * (0.4f + row * 0.15f) * direction)
-            if (i == 0) path.moveTo(f * size.width, yy) else path.lineTo(f * size.width, yy)
-        }
-        drawPath(path, color.copy(alpha = 0.10f - row * 0.025f), style = Stroke(width = 3 * density, cap = StrokeCap.Round))
     }
 }
 

@@ -35,12 +35,12 @@ class ThemesTest {
         assertEquals(Themes.Summer, on(9, 8))
     }
 
-    @Test fun indigenousPeoplesDayBeatsHalloween() { // second Monday of October 2026 is the 12th
-        assertEquals(Themes.Halloween, on(10, 9))
+    @Test fun indigenousPeoplesDayBeatsSamhain() { // second Monday of October 2026 is the 12th
+        assertEquals(Themes.Samhain, on(10, 9))
         assertEquals(Themes.Indigenous, on(10, 10))
         assertEquals(Themes.Indigenous, on(10, 12))
-        assertEquals(Themes.Halloween, on(10, 13))
-        assertEquals(Themes.Halloween, on(10, 31))
+        assertEquals(Themes.Samhain, on(10, 13))
+        assertEquals(Themes.Samhain, on(10, 31))
     }
 
     @Test fun thanksgivingWeek() { // fourth Thursday of November 2026 is the 26th
@@ -52,14 +52,14 @@ class ThemesTest {
     }
 
     @Test fun winterFromDecemberToTwelfthNight() {
-        assertEquals(Themes.Winter, on(12, 1))
-        assertEquals(Themes.Winter, on(1, 6))
+        assertEquals(Themes.Yule, on(12, 1))
+        assertEquals(Themes.Yule, on(1, 6))
         assertNull(on(1, 7))
     }
 
     @Test fun springAndSummerSeasons() {
-        assertNull(on(3, 19))
-        assertEquals(Themes.Spring, on(3, 20))
+        assertNull(on(3, 18))
+        assertEquals(Themes.Spring, on(3, 22))
         assertEquals(Themes.Spring, on(6, 20))
         assertEquals(Themes.Summer, on(6, 21))
         assertEquals(Themes.Summer, on(9, 22))
@@ -79,13 +79,13 @@ class ThemesTest {
     }
 
     @Test fun newYearsEveTurnsIntoTheDayAtFive() {
-        assertEquals(Themes.Winter, at("2026-12-30T23:59:59"))
+        assertEquals(Themes.Yule, at("2026-12-30T23:59:59"))
         assertEquals(Themes.NewYearsEve, at("2026-12-31T00:00:00"))
         assertEquals(Themes.NewYearsEve, at("2027-01-01T00:00:00"))
         assertEquals(Themes.NewYearsEve, at("2027-01-01T04:59:59"))
         assertEquals(Themes.NewYearsDay, at("2027-01-01T05:00:00"))
         assertEquals(Themes.NewYearsDay, at("2027-01-01T23:59:59"))
-        assertEquals(Themes.Winter, at("2027-01-02T00:00:00"))
+        assertEquals(Themes.Yule, at("2027-01-02T00:00:00"))
     }
 
     @Test fun newYearsEvePickedByHandAlsoTurnsAtFive() {
@@ -95,13 +95,13 @@ class ThemesTest {
         assertEquals(Themes.NewYearsDay, shown("2026-12-24T10:00:00", "2027-01-03T09:00:00")) // TV was off
         assertEquals(Themes.NewYearsDay, shown("2027-01-01T01:00:00", "2027-01-01T05:00:00")) // picked after midnight
         assertEquals(Themes.NewYearsEve, shown("2027-01-01T12:00:00", "2027-01-01T12:05:00")) // picked later on: stays
-        assertEquals(Themes.Winter, Themes.picked("winter", LocalDateTime.parse("2026-12-24T10:00:00"), LocalDateTime.parse("2027-01-01T05:00:00")))
-        assertEquals(Themes.Winter, Themes.picked("winter", null, LocalDateTime.parse("2027-01-01T05:00:00")))
+        assertEquals(Themes.Yule, Themes.picked("winter", LocalDateTime.parse("2026-12-24T10:00:00"), LocalDateTime.parse("2027-01-01T05:00:00")))
+        assertEquals(Themes.Yule, Themes.picked("winter", null, LocalDateTime.parse("2027-01-01T05:00:00")))
     }
 
     @Test fun fixedDates() {
         assertNull(on(2, 11)); assertEquals(Themes.Valentines, on(2, 12)); assertEquals(Themes.Valentines, on(2, 14)); assertNull(on(2, 15))
-        assertNull(on(3, 14)); assertEquals(Themes.StPatricks, on(3, 15)); assertEquals(Themes.StPatricks, on(3, 17)); assertNull(on(3, 18))
+        assertNull(on(3, 14)); assertEquals(Themes.AncientIreland, on(3, 15)); assertEquals(Themes.AncientIreland, on(3, 17)); assertNull(on(3, 18))
         assertEquals(Themes.Spring, on(4, 21)); assertEquals(Themes.EarthDay, on(4, 22)); assertEquals(Themes.Spring, on(4, 23))
         assertEquals(Themes.Spring, on(6, 18)); assertEquals(Themes.Juneteenth, on(6, 19)); assertEquals(Themes.Spring, on(6, 20))
         assertNull(on(11, 10)); assertEquals(Themes.Veterans, on(11, 11)); assertNull(on(11, 12))
@@ -115,14 +115,12 @@ class ThemesTest {
         assertEquals(Themes.Memorial, on(5, 31, 2027))
     }
 
-    @Test fun easterMovesEachYear() {
-        val sundays = listOf("2024-03-31", "2025-04-20", "2026-04-05", "2027-03-28", "2028-04-16", "2035-03-25", "2038-04-25")
-        sundays.map(LocalDate::parse).forEach { assertEquals(it, Themes.easter(it.year)) }
-        assertEquals(Themes.Spring, on(4, 2))
-        assertEquals(Themes.Easter, on(4, 3))
-        assertEquals(Themes.Easter, on(4, 5))
-        assertEquals(Themes.Spring, on(4, 6))
-        assertEquals(Themes.Easter, on(4, 22, 2057)) // Easter Sunday on Earth Day
+    @Test fun ostaraAroundTheEquinox() {
+        assertNull(on(3, 18)); assertEquals(Themes.Ostara, on(3, 19)); assertEquals(Themes.Ostara, on(3, 21)); assertEquals(Themes.Spring, on(3, 22))
+    }
+
+    @Test fun samhainEndsOnNovemberFirst() {
+        assertEquals(Themes.Samhain, on(10, 1)); assertEquals(Themes.Samhain, on(11, 1)); assertNull(on(11, 2))
     }
 
     @Test fun everyDayOfTenYearsWorks() {

@@ -30,7 +30,7 @@ Underscore plays your videos **without ever asking for audio focus**, so the fir
 - **Spotify, gently.** Track, artist, and album art on the dashboard and in a corner caption, with play/pause/skip. No Spotify account linking.
 - **Sleep timer.** 15–90 minutes or "end of this track": the ambience fades out over a minute, Spotify pauses, the video stops, and the TV can sleep.
 - **Idle mode.** Leave the remote alone and the dashboard fades away to the scene with a small caption.
-- **Themes.** Four palettes, spring and summer, and sixteen holiday themes with faint, slowly drifting shapes, optionally switched on by season and around each holiday.
+- **Themes.** Four palettes, spring and summer, and sixteen holiday themes with slow, quiet scenes about each day, optionally switched on by season and around each holiday.
 - **Private by design.** No analytics, no ads, no account of its own. Play history stays on the device.
 
 ## Screenshots
@@ -130,42 +130,42 @@ Settings → Look → **Theme**. Everything recolours the moment you pick one.
   </tr>
 </table>
 
-**Holiday themes** add faint, low-detail shapes behind the screens (never over your video), and can switch on by themselves around each holiday:
+**Holiday themes** put a quiet scene behind the screens (never over your video) that shows what the day is about, and can switch on by themselves around each holiday. Where a holiday grew out of an older seasonal festival, the theme is that festival: Yule, Samhain, and Ostara. For St. Patrick's Day it's Ireland before St. Patrick.
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/theme-newyearseve.jpg" alt="New Year's Eve" width="270"><br><sub>New Year's Eve: city lights and confetti</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/theme-newyearsday.jpg" alt="New Year's Day" width="270"><br><sub>New Year's Day: the first sunrise</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/theme-mlk.jpg" alt="Martin Luther King Jr. Day" width="270"><br><sub>Martin Luther King Jr. Day: a quiet dawn</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/theme-newyearseve.jpg" alt="New Year's Eve" width="270"><br><sub>New Year's Eve: the clock running down over the city</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/theme-newyearsday.jpg" alt="New Year's Day" width="270"><br><sub>New Year's Day: sunrise, balloons, and confetti</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/theme-mlk.jpg" alt="Martin Luther King Jr. Day" width="270"><br><sub>Martin Luther King Jr. Day: marching together toward the dawn</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/theme-valentines.jpg" alt="Valentine's Day" width="270"><br><sub>Valentine's Day: floating hearts</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-stpatricks.jpg" alt="St. Patrick's Day" width="270"><br><sub>St. Patrick's Day: a patch of clover</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-easter.jpg" alt="Easter" width="270"><br><sub>Easter: painted eggs and butterflies</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-valentines.jpg" alt="Valentine's Day" width="270"><br><sub>Valentine's Day: two birds choosing each other</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-stpatricks.jpg" alt="Ancient Ireland" width="270"><br><sub>Ancient Ireland: standing stones and Newgrange's spiral</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-easter.jpg" alt="Ostara" width="270"><br><sub>Ostara: day and night in balance, eggs, and a hare</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/theme-earthday.jpg" alt="Earth Day" width="270"><br><sub>Earth Day: the planet, slowly turning</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-memorial.jpg" alt="Memorial Day" width="270"><br><sub>Memorial Day: a field of poppies</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-juneteenth.jpg" alt="Juneteenth" width="270"><br><sub>Juneteenth: a star over a new horizon</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-memorial.jpg" alt="Memorial Day" width="270"><br><sub>Memorial Day: flags and poppies among the headstones</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-juneteenth.jpg" alt="Juneteenth" width="270"><br><sub>Juneteenth: the broken chain, and the holiday flag's star</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/theme-july4.jpg" alt="Independence Day" width="270"><br><sub>Independence Day: slow fireworks</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-labor.jpg" alt="Labor Day" width="270"><br><sub>Labor Day: waves and gulls</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-indigenous.jpg" alt="Indigenous Peoples' Day" width="270"><br><sub>Indigenous Peoples' Day: mountain ridges</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-july4.jpg" alt="Independence Day" width="270"><br><sub>Independence Day: thirteen stars for thirteen colonies</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-labor.jpg" alt="Labor Day" width="270"><br><sub>Labor Day: workers, and the eight-hour day they won</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-indigenous.jpg" alt="Indigenous Peoples' Day" width="270"><br><sub>Indigenous Peoples' Day: nations' own names for themselves</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/theme-halloween.jpg" alt="Halloween" width="270"><br><sub>Halloween: pumpkins and bats</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-veterans.jpg" alt="Veterans Day" width="270"><br><sub>Veterans Day: rolling stripes</sub></td>
-    <td align="center"><img src="docs/screenshots/theme-thanksgiving.jpg" alt="Thanksgiving" width="270"><br><sub>Thanksgiving: falling leaves</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-halloween.jpg" alt="Samhain" width="270"><br><sub>Samhain: a bonfire, with the ancestors close by</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-veterans.jpg" alt="Veterans Day" width="270"><br><sub>Veterans Day: thank you to all who served</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-thanksgiving.jpg" alt="Thanksgiving" width="270"><br><sub>Thanksgiving: everyone around one table</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/theme-winter.jpg" alt="Winter Holidays" width="270"><br><sub>Winter Holidays: trees and snow</sub></td>
+    <td align="center"><img src="docs/screenshots/theme-winter.jpg" alt="Yule" width="270"><br><sub>Yule: the log burning through the longest night</sub></td>
     <td></td>
     <td></td>
   </tr>
 </table>
 
-The shapes show on the startup screen too (Winter swaps the rising embers for snow; spring and summer let the petals and fireflies do the moving):
+The shapes show on the startup screen too (Yule swaps the rising embers for snow; spring and summer let the petals and fireflies do the moving):
 
 <table>
   <tr>
@@ -173,8 +173,8 @@ The shapes show on the startup screen too (Winter swaps the rising embers for sn
     <td align="center" width="50%"><img src="docs/screenshots/startup-summer.jpg" alt="Summer startup screen" width="410"><br><sub>Summer</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/startup-halloween.jpg" alt="Halloween startup screen" width="410"><br><sub>Halloween</sub></td>
-    <td align="center"><img src="docs/screenshots/startup-winter.jpg" alt="Winter Holidays startup screen" width="410"><br><sub>Winter Holidays</sub></td>
+    <td align="center"><img src="docs/screenshots/startup-halloween.jpg" alt="Samhain startup screen" width="410"><br><sub>Samhain</sub></td>
+    <td align="center"><img src="docs/screenshots/startup-winter.jpg" alt="Yule startup screen" width="410"><br><sub>Yule</sub></td>
   </tr>
 </table>
 
@@ -186,15 +186,17 @@ With **Season and holiday themes automatically** on (Settings → Look), Spring 
 | New Year's Day | January 1, from 5 AM |
 | Martin Luther King Jr. Day, Memorial Day, Labor Day, Indigenous Peoples' Day | the long weekend, Saturday to Monday |
 | Valentine's Day | February 12–14 |
-| St. Patrick's Day | March 15–17 |
-| Easter | Friday to Sunday |
+| Ancient Ireland (St. Patrick's Day) | March 15–17 |
+| Ostara (spring equinox) | March 19–21 |
 | Earth Day, Juneteenth, Veterans Day | the day itself |
 | Independence Day | July 2–5 |
-| Halloween | October |
+| Samhain (Halloween) | October 1 – November 1 |
 | Thanksgiving | the whole week |
-| Winter Holidays | December 1 – January 6 |
+| Yule (winter solstice) | December 1 – January 6 |
 
 The switch happens on screen, even if the TV has been on all night. New Year's Eve picked by hand turns into New Year's Day at 5 AM too.
+
+The names on Indigenous Peoples' Day are what 27 of the Indigenous nations of what is now the United States call themselves, in their own languages. If a spelling is wrong or your nation is missing, please open an issue.
 
 ## Requirements
 
