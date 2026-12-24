@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
@@ -21,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 
 /**
@@ -28,8 +32,9 @@ import androidx.tv.material3.Text
  * line on the dashboard gestures. Static text; Back or Close dismisses it.
  */
 @Composable
-fun ControlsHelp(idleMinutes: Int, onDismiss: () -> Unit) {
+fun ControlsHelp(idleMinutes: Int, onReportProblem: () -> Unit, onDismiss: () -> Unit) {
     val close = remember { FocusRequester() }
+    var marked by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         repeat(10) {
             if (runCatching { close.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
@@ -68,7 +73,19 @@ fun ControlsHelp(idleMinutes: Int, onDismiss: () -> Unit) {
             color = AmbienceTokens.TextSecondary,
         )
         Spacer(Modifier.height(18.dp))
-        Button(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { Text("Close") }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { Text("Close") }
+            OutlinedButton(onClick = {
+                if (!marked) onReportProblem()
+                marked = true
+            }) { Text(if (marked) "Marked. Thanks." else "Report a problem") }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Something just went wrong? Report a problem marks this moment in the diagnostic log on this device (never uploaded).",
+            style = MaterialTheme.typography.bodySmall,
+            color = AmbienceTokens.TextSecondary,
+        )
     }
 }
 

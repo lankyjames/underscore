@@ -33,7 +33,10 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.util.EventLogger
 import com.lankyjames.underscore.AmbienceApp
+import com.lankyjames.underscore.BuildConfig
 import com.lankyjames.underscore.PcmOnlyAudioOutputProvider
+import com.lankyjames.underscore.diag.ActivityDiagnostics
+import com.lankyjames.underscore.diag.DiagLog
 import com.lankyjames.underscore.history.PlayTracker
 import com.lankyjames.underscore.spotify.SpotifyNowPlaying
 import kotlinx.coroutines.CoroutineScope
@@ -168,6 +171,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
 
     /** Starts [next] from the beginning, replacing whatever was loaded. */
     fun play(next: PlaybackRequest) {
+        DiagLog.log("player", "play requested: '${next.title}'")
         nextJob?.cancel()
         busyText = null
         releasePlayer()
@@ -194,6 +198,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
 
     /** Unloads the scene entirely (dashboard "Stop", leaving the app for good). */
     fun stop() {
+        DiagLog.log("player", "stop (scene unloaded)")
         nextJob?.cancel()
         busyText = null
         handler.removeCallbacksAndMessages(null)
@@ -222,6 +227,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
             return
         }
         Log.i(TAG, "Screen ${id.toString(16)} stopped: app hidden")
+        DiagLog.log("player", "app hidden; player released at ${(player?.currentPosition ?: 0) / 1000}s (${snapshot()})")
         visible = false
         handler.removeCallbacksAndMessages(null)
         player?.let { p -> if (p.duration > 0) resumePositionMs = p.currentPosition }
@@ -239,6 +245,11 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         shownBy += id
         Log.i(TAG, "Screen ${id.toString(16)} started (${shownBy.size} up)")
         visible = true
+        DiagLog.log(
+            "player",
+            "app visible (${shownBy.size} up); scene ${if (request != null) "loaded" else "none"}, player ${if (player != null) "present" else "absent"}, " +
+                "resume on return ${if (autoResume) "on" else "off"}",
+        )
         val current = request ?: return
         if (player == null && error == null && !parked) {
             if (autoResume) {
@@ -269,6 +280,27 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         autoResume = !autoResume
         prefs.edit { putBoolean(KEY_AUTO_RESUME, autoResume) }
         Log.i(TAG, "Resume on return ${if (autoResume) "on" else "off"}")
+    }
+
+    /** "Report a problem": a marker line in the diagnostic log, plus a snapshot of the player. */
+    fun reportProblem(where: String) {
+        DiagLog.mark(where)
+        DiagLog.log("player", "snapshot at report: ${snapshot()}")
+    }
+
+    /** Debug: turn Media3's verbose EventLogger (per-chunk loading lines) on for the next video. */
+    fun setVerboseEvents(on: Boolean) {
+        prefs.edit { putBoolean(KEY_VERBOSE_EVENTS, on) }
+        Log.i(TAG, "Verbose player events ${if (on) "on" else "off"} (from the next video)")
+    }
+
+    private fun snapshot(): String {
+        val p = player
+        val surface = p?.surfaceSize
+        return "request=${if (request != null) "loaded" else "none"} visible=$visible player=${if (p != null) "yes" else "no"} " +
+            "state=${p?.playbackState} playing=${p?.isPlaying} frameRendered=$frameRendered " +
+            "surface=${surface?.width}x${surface?.height} owner=${ActivityDiagnostics.currentOwner()} " +
+            "retries=$consecutiveFailures paused=$videoPaused error=${error?.kind}"
     }
 
     fun toggleSpotifyCaption() {
@@ -341,6 +373,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
     fun retryNow() {
         val current = request ?: return
         Log.i(TAG, "Retrying '${current.title}' after an error")
+        DiagLog.log("player", "manual retry after an error")
         play(current)
     }
 
@@ -390,7 +423,35 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         attempt = next
         everReady = false
         Log.i(TAG, "Starting '${current.title}' (${current.description}); ${if (next.isHls) "HLS transcode" else "direct file"}")
-        player = buildPlayer(next)
+        DiagLog.log("player", "stream plan: '${current.title}' (${current.description}); ${if (next.isHls) "HLS transcode" else "direct file"}")
+        frameRendered = false
+        player = buildPlayer(next).also { watchForNoPicture(it) }
+    }
+
+    /** True once the current player has drawn a frame (reset on every attempt and every rebuilt video view). */
+    private var frameRendered = false
+
+    /**
+     * "No picture" check: if no frame was drawn a few seconds after a start or resume, log it
+     * with the surface owner and size (a black screen with sound). Repeats every 30 s until a
+     * frame arrives or the player goes away.
+     */
+    private fun watchForNoPicture(owner: ExoPlayer, delayMs: Long = NO_PICTURE_MS) {
+        handler.removeCallbacksAndMessages(PICTURE_TOKEN) // one check at a time
+        handler.postDelayed({
+            if (owner !== player || frameRendered) return@postDelayed
+            val size = owner.surfaceSize
+            if (visible && owner.playbackState == Player.STATE_READY && owner.playWhenReady) {
+                DiagLog.log(
+                    "player",
+                    "NO PICTURE: no frame rendered after ${delayMs / 1000}s of playing; surface=${size.width}x${size.height}, " +
+                        "owner=${ActivityDiagnostics.currentOwner()}, state=READY",
+                )
+            } else {
+                DiagLog.log("player", "no frame yet after ${delayMs / 1000}s; state=${owner.playbackState} visible=$visible surface=${size.width}x${size.height}")
+            }
+            watchForNoPicture(owner, 30_000L)
+        }, PICTURE_TOKEN, delayMs)
     }
 
     /**
@@ -405,6 +466,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
     private val surfaceRebuilds = ArrayDeque<Long>()
 
     private fun onVideoSurface(owner: ExoPlayer, width: Int, height: Int) {
+        DiagLog.log("surface", "size ${width}x$height; owner=${ActivityDiagnostics.currentOwner()}, frameRendered=$frameRendered")
         if (width != 0 || height != 0) {
             if (width > 0) Log.i(TAG, "Video surface ${width}x$height")
             return
@@ -416,12 +478,22 @@ class AmbiencePlayback(private val app: AmbienceApp) {
             while (surfaceRebuilds.isNotEmpty() && now - surfaceRebuilds.first() > 60_000) surfaceRebuilds.removeFirst()
             if (surfaceRebuilds.size >= 3) {
                 Log.w(TAG, "Video surface lost again; not rebuilding (3 tries this minute)")
+                DiagLog.log("surface", "lost again; not rebuilding (3 tries this minute); owner=${ActivityDiagnostics.currentOwner()}")
                 return@postDelayed
             }
             surfaceRebuilds.addLast(now)
             Log.w(TAG, "Video surface lost while a scene is on screen; rebuilding the video view")
+            DiagLog.log("surface", "lost while a scene is on screen; rebuilding the video view; owner=${ActivityDiagnostics.currentOwner()}")
             surfaceGeneration++
+            // The new view has to draw again; without this, a scene that stays black isn't noticed.
+            frameRendered = false
+            watchForNoPicture(owner)
         }, 700)
+    }
+
+    /** Called when MainActivity (re)creates the video view, so the log shows what owns the surface. */
+    fun onVideoViewAttached(generation: Int) {
+        DiagLog.log("surface", "video view attached (generation $generation); owner=${ActivityDiagnostics.currentOwner()}")
     }
 
     /** Debug: drops the video surface, to test the rebuild above. */
@@ -453,12 +525,14 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         val kind = classify(e)
         if (kind == FailureKind.AUTH) {
             Log.w(TAG, "Plex rejected the media request (401); refreshing sign-in")
+            DiagLog.log("player", "Plex rejected the media request (401); refreshing sign-in")
             giveUp(FailureKind.AUTH)
             return
         }
         consecutiveFailures++
         if (consecutiveFailures > MAX_RETRIES) {
             Log.e(TAG, "Giving up after $MAX_RETRIES retries: ${e.errorCodeName}")
+            DiagLog.log("player", "GIVING UP after $MAX_RETRIES retries: ${e.errorCodeName} (${kind.name})")
             statusText = null
             overlayVisible = false
             player?.let { p -> if (p.duration > 0) resumePositionMs = p.currentPosition }
@@ -477,6 +551,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         }
         val delayMs = 3_000L * consecutiveFailures
         Log.w(TAG, "Playback failed (${e.errorCodeName}); retry $consecutiveFailures/$MAX_RETRIES in ${delayMs / 1000}s")
+        DiagLog.log("player", "retry $consecutiveFailures/$MAX_RETRIES in ${delayMs / 1000}s after ${e.errorCodeName}")
         statusText = "Reconnecting…  ($consecutiveFailures/$MAX_RETRIES)"
         handler.postDelayed({
             val current = request
@@ -612,7 +687,10 @@ class AmbiencePlayback(private val app: AmbienceApp) {
                             .build(),
                     )
                     .build()
-                addAnalyticsListener(QuietEventLogger)
+                // QuietEventLogger leaves out the two lines per media chunk that flooded logcat's small
+                // buffer; a debug build can ask for all of them (`--es cmd events --ez on true`).
+                val verbose = BuildConfig.DEBUG && prefs.getBoolean(KEY_VERBOSE_EVENTS, false)
+                addAnalyticsListener(if (verbose) EventLogger(TAG_EVENTS) else QuietEventLogger)
                 addAnalyticsListener(DiagnosticsListener)
                 addListener(object : Player.Listener {
                     override fun onPlayerError(error: PlaybackException) = onPlaybackFailed(error)
@@ -627,6 +705,11 @@ class AmbiencePlayback(private val app: AmbienceApp) {
                     override fun onSurfaceSizeChanged(width: Int, height: Int) = onVideoSurface(this@apply, width, height)
 
                     override fun onPlaybackStateChanged(playbackState: Int) = onPlayerState(this@apply, playbackState)
+
+                    override fun onRenderedFirstFrame() {
+                        if (!frameRendered) DiagLog.log("player", "first frame rendered; surface=${surfaceSize.width}x${surfaceSize.height}")
+                        frameRendered = true
+                    }
                 })
                 // All volume handling is in AmbienceLeveler, before its limiter.
                 volume = 1f
@@ -672,6 +755,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
             playoutStartSystemTimeMs: Long,
         ) {
             Log.i(TAG, "Audio position advancing (sound is being output)")
+            DiagLog.log("player", "audio position advancing")
         }
 
         override fun onAudioUnderrun(
@@ -681,10 +765,12 @@ class AmbiencePlayback(private val app: AmbienceApp) {
             elapsedSinceLastFeedMs: Long,
         ) {
             Log.w(TAG, "Audio underrun: bufferMs=$bufferSizeMs sinceLastFeedMs=$elapsedSinceLastFeedMs")
+            DiagLog.log("player", "audio underrun: bufferMs=$bufferSizeMs sinceLastFeedMs=$elapsedSinceLastFeedMs")
         }
 
         override fun onAudioSinkError(eventTime: AnalyticsListener.EventTime, audioSinkError: Exception) {
             Log.e(TAG, "Audio sink error", audioSinkError)
+            DiagLog.log("player", "AUDIO SINK ERROR: ${audioSinkError.javaClass.simpleName}")
         }
 
         override fun onTracksChanged(eventTime: AnalyticsListener.EventTime, tracks: Tracks) {
@@ -693,8 +779,8 @@ class AmbiencePlayback(private val app: AmbienceApp) {
                     if (!group.isTrackSelected(i)) continue
                     val f = group.getTrackFormat(i)
                     when (group.type) {
-                        C.TRACK_TYPE_VIDEO -> Log.i(TAG, "Selected video: ${f.sampleMimeType} ${f.codecs} ${f.width}x${f.height} ${f.frameRate}fps")
-                        C.TRACK_TYPE_AUDIO -> Log.i(TAG, "Selected audio: ${f.sampleMimeType} ${f.codecs} ${f.channelCount}ch ${f.sampleRate}Hz lang=${f.language}")
+                        C.TRACK_TYPE_VIDEO -> "Selected video: ${f.sampleMimeType} ${f.codecs} ${f.width}x${f.height} ${f.frameRate}fps".also { Log.i(TAG, it); DiagLog.log("player", it) }
+                        C.TRACK_TYPE_AUDIO -> "Selected audio: ${f.sampleMimeType} ${f.codecs} ${f.channelCount}ch ${f.sampleRate}Hz lang=${f.language}".also { Log.i(TAG, it); DiagLog.log("player", it) }
                     }
                 }
                 if (group.type == C.TRACK_TYPE_AUDIO && !group.isSelected) {
@@ -712,6 +798,7 @@ class AmbiencePlayback(private val app: AmbienceApp) {
         ) {
             if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
                 Log.i(TAG, "Looped back to the start (was at ${oldPosition.positionMs / 1000}s)")
+                DiagLog.log("player", "looped back to the start (was at ${oldPosition.positionMs / 1000}s)")
             }
         }
 
@@ -724,14 +811,17 @@ class AmbiencePlayback(private val app: AmbienceApp) {
                 else -> state.toString()
             }
             Log.i(TAG, "Playback state: $name")
+            DiagLog.log("player", "state $name")
         }
 
         override fun onIsPlayingChanged(eventTime: AnalyticsListener.EventTime, isPlaying: Boolean) {
             Log.i(TAG, "isPlaying=$isPlaying")
+            DiagLog.log("player", "isPlaying=$isPlaying")
         }
 
         override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
             Log.e(TAG, "Player error: ${error.errorCodeName}", error)
+            DiagLog.log("player", "PLAYER ERROR: ${error.errorCodeName} (${generateSequence<Throwable>(error) { it.cause }.last().javaClass.simpleName})")
         }
 
         private fun encodingName(encoding: Int): String = when (encoding) {
@@ -746,6 +836,9 @@ class AmbiencePlayback(private val app: AmbienceApp) {
     private companion object {
         const val TAG = "Underscore"
         const val TAG_EVENTS = "Underscore-Events"
+        const val KEY_VERBOSE_EVENTS = "verbose_events"
+        const val NO_PICTURE_MS = 5_000L
+        val PICTURE_TOKEN = Any()
 
         const val PREFS_NAME = "poc"
         /** The leveled 0–150% scale (the old 0–200% "video_volume_percent" meant something else). */
