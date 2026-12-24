@@ -40,7 +40,8 @@ private val SwatchShape = RoundedCornerShape(12.dp)
 /**
  * Theme picker: a swatch card per theme (its background, a panel, the accent, and a line of
  * text, in its own colors). OK switches at once, so the dialog itself recolors and you can
- * try another; the chosen one is ticked. Holiday themes are in their own row.
+ * try another; the chosen one is ticked. Seasons and holidays have their own groups, with the
+ * dates each one switches on by itself.
  */
 @Composable
 fun ThemePickerDialog(selectedId: String, seasonalOn: Boolean, onPick: (String) -> Unit, onDismiss: () -> Unit) {
@@ -119,5 +120,6 @@ private fun Swatch(theme: AppTheme, selected: Boolean, onClick: () -> Unit, modi
         }
         Spacer(Modifier.height(6.dp))
         Text(theme.name, style = MaterialTheme.typography.titleSmall, color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        theme.dates?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AmbienceTokens.TextSecondary, maxLines = 1) }
     }
 }

@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import android.os.SystemClock
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.lankyjames.underscore.ui.IdleCaption
 import com.lankyjames.underscore.ui.SleepTimerDialog
 import com.lankyjames.underscore.ui.StartupScreen
@@ -48,7 +49,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
 import androidx.tv.material3.MaterialTheme
@@ -109,6 +113,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Themes change with the date (and New Year's at 5 AM), also while the app stays open.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    uiPrefs.applyTheme()
+                    delay(60_000L - System.currentTimeMillis() % 60_000L) // on the minute
+                }
+            }
+        }
         setContent {
             AmbienceTheme {
                 val realState by viewModel.state.collectAsStateWithLifecycle()
@@ -478,7 +491,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         noteInput() // coming back counts as activity
-        uiPrefs.applyTheme() // the date may have moved into (or out of) a holiday season
+        uiPrefs.applyTheme() // before the first frame: the date may have changed while away
         idle = false
         SpotifyNowPlaying.start(this) // picks up access granted while the app was away
         viewModel.onAppVisible()

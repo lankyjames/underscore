@@ -87,6 +87,12 @@ class AmbienceApp : Application(), SingletonImageLoader.Factory {
                         debugStallUntil = SystemClock.elapsedRealtime() + seconds * 1000L
                         Log.i("Underscore", "slowload: holding video requests for ${seconds}s")
                     }
+                    // Pretend it's another time, to see themes switch: --es at 2027-01-01T04:59:30 (no "at" = real time).
+                    "clock" -> {
+                        val at = intent.getStringExtra("at")?.let { java.time.LocalDateTime.parse(it) }
+                        uiPrefs.clockShift = at?.let { java.time.Duration.between(java.time.LocalDateTime.now(), it) } ?: java.time.Duration.ZERO
+                        uiPrefs.applyTheme()
+                    }
                     "theme" -> uiPrefs.setTheme(intent.getStringExtra("id") ?: "midnight")
                     "demo" -> com.lankyjames.underscore.ui.Demo.on = intent.getBooleanExtra("on", true)
                     "preview" -> com.lankyjames.underscore.ui.Demo.preview = intent.getStringExtra("screen")?.takeIf { it != "off" }

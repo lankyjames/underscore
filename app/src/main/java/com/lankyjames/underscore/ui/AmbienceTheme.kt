@@ -72,6 +72,8 @@ data class AppTheme(
     val particles: Particles = Particles.EMBERS,
     /** Faint holiday shapes behind the screens (HolidayBackdrop). */
     val decorations: Decorations = Decorations.NONE,
+    /** When it switches on by itself ([Themes.seasonal]), in a few words for the picker. */
+    val dates: String? = null,
 )
 
 object Themes {
@@ -114,12 +116,14 @@ object Themes {
         holiday = true,
         particles = Particles.SNOW,
         decorations = Decorations.WINTER,
+        dates = "Dec 1 to Jan 6",
     )
     val Halloween = AppTheme(
         "halloween", "Halloween",
         Palette.of(Color(0xFF120D16), Color(0xFF211829), Color(0xFFEC8A3C), Color(0xFFEEE4D4), Color(0xFFB6A8C2)),
         holiday = true,
         decorations = Decorations.HALLOWEEN,
+        dates = "October",
     )
 
     val Mlk = AppTheme(
@@ -127,30 +131,105 @@ object Themes {
         Palette.of(Color(0xFF0E1220), Color(0xFF1A2032), Color(0xFFE6C27A), Color(0xFFEEEAE2), Color(0xFFAEB4C6)),
         holiday = true,
         decorations = Decorations.DAWN,
+        dates = "January long weekend",
     )
     val July4 = AppTheme(
         "july4", "Independence Day",
         Palette.of(Color(0xFF0B1222), Color(0xFF17203A), Color(0xFFEC6E73), Color(0xFFF2EFE8), Color(0xFFAFB8CC)),
         holiday = true,
         decorations = Decorations.FIREWORKS,
+        dates = "Jul 2 to 5",
     )
     val Labor = AppTheme(
         "labor", "Labor Day",
         Palette.of(Color(0xFF0C1A22), Color(0xFF172A35), Color(0xFFF0A35E), Color(0xFFEDE9E1), Color(0xFFA9BEC8)),
         holiday = true,
         decorations = Decorations.SUMMER,
+        dates = "September long weekend",
     )
     val Indigenous = AppTheme(
         "indigenous", "Indigenous Peoples' Day",
         Palette.of(Color(0xFF0D1A17), Color(0xFF182A26), Color(0xFF72C6B8), Color(0xFFEEE8DD), Color(0xFFADC0B9)),
         holiday = true,
         decorations = Decorations.LANDSCAPE,
+        dates = "October long weekend",
     )
     val Thanksgiving = AppTheme(
         "thanksgiving", "Thanksgiving",
         Palette.of(Color(0xFF1A120C), Color(0xFF2A1E15), Color(0xFFE0A246), Color(0xFFF0E8DA), Color(0xFFC2B29E)),
         holiday = true,
         decorations = Decorations.LEAVES,
+        dates = "Thanksgiving week",
+    )
+
+    /** The celebration. Turns into [NewYearsDay] at [NEW_YEAR_MORNING]:00 on January 1. */
+    val NewYearsEve = AppTheme(
+        "newyearseve", "New Year's Eve",
+        Palette.of(Color(0xFF0D0D14), Color(0xFF1B1A26), Color(0xFFE9C46A), Color(0xFFF4EFE3), Color(0xFFBDB7C4)),
+        holiday = true,
+        particles = Particles.NONE,
+        decorations = Decorations.CELEBRATION,
+        dates = "Dec 31, until 5 AM",
+    )
+    val NewYearsDay = AppTheme(
+        "newyearsday", "New Year's Day",
+        Palette.of(Color(0xFF121C28), Color(0xFF1D2937), Color(0xFFF5B98F), Color(0xFFF5F0EA), Color(0xFFB8C5D2)),
+        holiday = true,
+        particles = Particles.NONE,
+        decorations = Decorations.FIRST_LIGHT,
+        dates = "Jan 1, from 5 AM",
+    )
+    val Valentines = AppTheme(
+        "valentines", "Valentine's Day",
+        Palette.of(Color(0xFF1C0E14), Color(0xFF2D1821), Color(0xFFF0788C), Color(0xFFF6EBEB), Color(0xFFCFB8BE)),
+        holiday = true,
+        particles = Particles.NONE,
+        decorations = Decorations.HEARTS,
+        dates = "Feb 12 to 14",
+    )
+    val StPatricks = AppTheme(
+        "stpatricks", "St. Patrick's Day",
+        Palette.of(Color(0xFF0B1A10), Color(0xFF15291B), Color(0xFF7CCB7A), Color(0xFFEFF1E4), Color(0xFFB1C6B3)),
+        holiday = true,
+        decorations = Decorations.CLOVER,
+        dates = "Mar 15 to 17",
+    )
+    val Easter = AppTheme(
+        "easter", "Easter",
+        Palette.of(Color(0xFF15131F), Color(0xFF231F32), Color(0xFFC9A8F0), Color(0xFFF2EDF3), Color(0xFFBDB6CC)),
+        holiday = true,
+        particles = Particles.NONE,
+        decorations = Decorations.EGGS,
+        dates = "Friday to Sunday",
+    )
+    val EarthDay = AppTheme(
+        "earthday", "Earth Day",
+        Palette.of(Color(0xFF08151C), Color(0xFF122730), Color(0xFF7FC4EE), Color(0xFFECF1EE), Color(0xFFACC3C9)),
+        holiday = true,
+        particles = Particles.NONE,
+        decorations = Decorations.PLANET,
+        dates = "Apr 22",
+    )
+    val Memorial = AppTheme(
+        "memorial", "Memorial Day",
+        Palette.of(Color(0xFF131512), Color(0xFF22261F), Color(0xFFF07A5F), Color(0xFFEEEBE1), Color(0xFFB8BDB0)),
+        holiday = true,
+        decorations = Decorations.POPPIES,
+        dates = "Last weekend of May",
+    )
+    val Juneteenth = AppTheme(
+        "juneteenth", "Juneteenth",
+        Palette.of(Color(0xFF0F1026), Color(0xFF1B1D3B), Color(0xFFF59A62), Color(0xFFF0ECEA), Color(0xFFB6B6CE)),
+        holiday = true,
+        decorations = Decorations.NEW_STAR,
+        dates = "Jun 19",
+    )
+    val Veterans = AppTheme(
+        "veterans", "Veterans Day",
+        Palette.of(Color(0xFF10151C), Color(0xFF1D252E), Color(0xFF9DB8E0), Color(0xFFEEECE5), Color(0xFFB1BBC5)),
+        holiday = true,
+        decorations = Decorations.STRIPES,
+        dates = "Nov 11",
     )
 
     val Spring = AppTheme(
@@ -159,6 +238,7 @@ object Themes {
         season = true,
         particles = Particles.NONE,
         decorations = Decorations.BLOSSOMS,
+        dates = "Mar 20 to Jun 20",
     )
     val Summer = AppTheme(
         "summer", "Summer",
@@ -166,27 +246,46 @@ object Themes {
         season = true,
         particles = Particles.NONE,
         decorations = Decorations.FIREFLIES,
+        dates = "Jun 21 to Sep 22",
     )
 
     /** Everyday themes, seasons, then holidays in calendar order. */
-    val all = listOf(Midnight, Harbor, Plum, Moss, Spring, Summer, Mlk, July4, Labor, Indigenous, Halloween, Thanksgiving, Winter)
+    val all = listOf(
+        Midnight, Harbor, Plum, Moss,
+        Spring, Summer,
+        NewYearsEve, NewYearsDay, Mlk, Valentines, StPatricks, Easter, EarthDay, Memorial, Juneteenth, July4,
+        Labor, Indigenous, Halloween, Veterans, Thanksgiving, Winter,
+    )
 
     fun byId(id: String?): AppTheme = all.firstOrNull { it.id == id } ?: Midnight
 
     /**
-     * The seasonal or holiday theme for [date], if any (US dates). Monday holidays show over
-     * their long weekend (Saturday to Monday); Thanksgiving for its whole week (Monday to
-     * Sunday). Indigenous Peoples' Day takes precedence over Halloween's October. Outside the
-     * holidays: Spring from March 20 to June 20, Summer from June 21 to September 22.
+     * The seasonal or holiday theme at [now], if any (US dates, local time). New Year's Eve runs
+     * until 5 AM on January 1, then it's New Year's Day. Monday holidays show over their long
+     * weekend (Saturday to Monday); Thanksgiving for its whole week (Monday to Sunday); Easter
+     * from Friday to Sunday, ahead of Earth Day when they meet. Indigenous Peoples' Day takes
+     * precedence over Halloween's October. Outside the holidays: Spring from March 20 to June 20,
+     * Summer from June 21 to September 22.
      */
-    fun seasonal(date: java.time.LocalDate): AppTheme? {
+    fun seasonal(now: java.time.LocalDateTime): AppTheme? {
+        val date = now.toLocalDate()
         fun nthMonday(month: Int, n: Int) =
             date.withDayOfMonth(1).withMonth(month)
                 .with(java.time.temporal.TemporalAdjusters.dayOfWeekInMonth(n, java.time.DayOfWeek.MONDAY))
         fun weekendOf(monday: java.time.LocalDate) = !date.isBefore(monday.minusDays(2)) && !date.isAfter(monday)
         val m = date.monthValue
         val d = date.dayOfMonth
+        val easter = easter(date.year)
         return when {
+            m == 12 && d == 31 -> NewYearsEve
+            m == 1 && d == 1 -> if (now.hour < NEW_YEAR_MORNING) NewYearsEve else NewYearsDay
+            m == 2 && d in 12..14 -> Valentines
+            m == 3 && d in 15..17 -> StPatricks
+            !date.isBefore(easter.minusDays(2)) && !date.isAfter(easter) -> Easter
+            m == 4 && d == 22 -> EarthDay
+            m == 5 && weekendOf(date.with(java.time.temporal.TemporalAdjusters.lastInMonth(java.time.DayOfWeek.MONDAY))) -> Memorial
+            m == 6 && d == 19 -> Juneteenth
+            m == 11 && d == 11 -> Veterans
             m == 1 && weekendOf(nthMonday(1, 3)) -> Mlk
             m == 7 && d in 2..5 -> July4
             m == 9 && weekendOf(nthMonday(9, 1)) -> Labor
@@ -201,6 +300,33 @@ object Themes {
             date >= date.withMonth(6).withDayOfMonth(21) && date <= date.withMonth(9).withDayOfMonth(22) -> Summer
             else -> null
         }
+    }
+
+    /** The hour New Year's Eve gives way to New Year's Day. */
+    const val NEW_YEAR_MORNING = 5
+
+    /**
+     * A theme picked by hand at [pickedAt], as it should be [now]: it stays put, except that New
+     * Year's Eve becomes New Year's Day once the next January 1, 5 AM has passed.
+     */
+    fun picked(id: String?, pickedAt: java.time.LocalDateTime?, now: java.time.LocalDateTime): AppTheme {
+        val theme = byId(id)
+        if (theme != NewYearsEve || pickedAt == null) return theme
+        val thisYear = java.time.LocalDate.of(pickedAt.year, 1, 1).atTime(NEW_YEAR_MORNING, 0)
+        val morning = if (pickedAt.isBefore(thisYear)) thisYear else thisYear.plusYears(1)
+        return if (now.isBefore(morning)) theme else NewYearsDay
+    }
+
+    /** Easter Sunday (Gregorian, the anonymous algorithm). */
+    internal fun easter(year: Int): java.time.LocalDate {
+        val a = year % 19
+        val b = year / 100
+        val c = year % 100
+        val h = (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30
+        val l = (32 + 2 * (b % 4) + 2 * (c / 4) - h - c % 4) % 7
+        val m = (a + 11 * h + 22 * l) / 451
+        val n = h + l - 7 * m + 114
+        return java.time.LocalDate.of(year, n / 31, n % 31 + 1)
     }
 
     /** The theme on screen. Compose state, so everything recolors the moment it changes. */

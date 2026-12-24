@@ -6,7 +6,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import android.util.Log
 import com.lankyjames.underscore.ui.Themes
-import java.time.LocalDate
+import java.time.Duration
+import java.time.LocalDateTime
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 
@@ -29,13 +30,20 @@ class UiPrefs(context: Context) {
     var seasonalThemes by mutableStateOf(prefs.getBoolean(KEY_SEASONAL, false))
         private set
 
+    /** Local time, which decides the theme. Debug builds can shift it (`--es cmd clock`). */
+    var clockShift: Duration = Duration.ZERO
+    private fun now(): LocalDateTime = LocalDateTime.now().plus(clockShift)
+
     init {
         applyTheme()
     }
 
     fun setTheme(id: String) {
         themeId = id
-        prefs.edit { putString(KEY_THEME, id) }
+        prefs.edit {
+            putString(KEY_THEME, id)
+            putString(KEY_THEME_PICKED, now().toString())
+        }
         applyTheme()
     }
 
@@ -45,9 +53,16 @@ class UiPrefs(context: Context) {
         applyTheme()
     }
 
-    /** Puts the right theme on screen (call again when the date may have changed, e.g. on start). */
-    fun applyTheme(today: LocalDate = LocalDate.now()) {
-        val next = (if (seasonalThemes) Themes.seasonal(today) else null) ?: Themes.byId(themeId)
+    /** Puts the right theme on screen (called on start, and every minute while the app is up). */
+    fun applyTheme() {
+        val now = now()
+        val pickedAt = prefs.getString(KEY_THEME_PICKED, null)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+        val picked = Themes.picked(themeId, pickedAt, now)
+        if (picked.id != Themes.byId(themeId).id) { // New Year's Eve, the morning after
+            themeId = picked.id
+            prefs.edit { putString(KEY_THEME, picked.id) }
+        }
+        val next = (if (seasonalThemes) Themes.seasonal(now) else null) ?: picked
         if (Themes.active != next) {
             Themes.active = next
             Log.i("Underscore", "Theme: ${next.name}${if (next.id != themeId) " (seasonal)" else ""}")
@@ -64,6 +79,7 @@ class UiPrefs(context: Context) {
     companion object {
         private const val KEY_IDLE_MINUTES = "idle_minutes"
         private const val KEY_THEME = "theme"
+        private const val KEY_THEME_PICKED = "theme_picked_at"
         private const val KEY_SEASONAL = "seasonal_themes"
         const val DEFAULT_IDLE_MINUTES = 5
         val IDLE_CHOICES = listOf(1, 2, 5, 10, 15, 30, 0)

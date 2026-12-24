@@ -199,7 +199,7 @@ fun SettingsScreen(
                 selected = false,
                 onClick = onToggleSeasonal,
                 headlineContent = { Text("Season and holiday themes automatically") },
-                supportingContent = { Text("Spring (Mar 20 to Jun 20) and Summer (Jun 21 to Sep 22), with holidays taking over on their dates: MLK Day and Labor Day weekends, July 2 to 5, Indigenous Peoples' Day weekend, Halloween (October), Thanksgiving week, Winter Holidays (Dec 1 to Jan 6). Your theme the rest of the year.") },
+                supportingContent = { Text("Spring and Summer through their seasons, and 16 holidays on their own dates, from New Year's Eve to Winter Holidays. Your theme shows the rest of the year. Theme, above, lists the dates.") },
                 trailingContent = { Switch(checked = seasonalThemes, onCheckedChange = null) },
             )
 

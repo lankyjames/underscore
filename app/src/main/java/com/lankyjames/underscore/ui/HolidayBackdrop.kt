@@ -18,18 +18,23 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
 /** Which simple shapes a holiday theme scatters behind the screens. */
-enum class Decorations { NONE, WINTER, HALLOWEEN, DAWN, FIREWORKS, SUMMER, LANDSCAPE, LEAVES, BLOSSOMS, FIREFLIES }
+enum class Decorations {
+    NONE, WINTER, HALLOWEEN, DAWN, FIREWORKS, SUMMER, LANDSCAPE, LEAVES, BLOSSOMS, FIREFLIES,
+    CELEBRATION, FIRST_LIGHT, HEARTS, CLOVER, EGGS, PLANET, POPPIES, NEW_STAR, STRIPES,
+}
 
 /**
  * Low-detail holiday shapes behind the screens: a treeline and slow snowflakes (winter),
  * pumpkins and drifting bats (Halloween), a sunrise with soft rays (MLK Day), slow fireworks
- * (Independence Day), waves and gulls (Labor Day), mountain ridges (Indigenous Peoples' Day), falling leaves (Thanksgiving); faint stars for all. Faint on purpose (the screens'
+ * (Independence Day), waves and gulls (Labor Day), mountain ridges (Indigenous Peoples' Day), falling
+ * leaves (Thanksgiving), and the ones in HolidayShapes.kt; faint stars for all. Faint on purpose (the screens'
  * text sits on top), and slowly moving so nothing stays put on an OLED for hours. Only the
  * draw phase reads the clock, so it never recomposes the screen above it.
  *
@@ -67,18 +72,46 @@ fun HolidayBackdrop(decorations: Decorations, modifier: Modifier = Modifier, sno
             Decorations.LEAVES -> leaves(layout, t, listOf(AmbiencePalette.Ember.copy(alpha = 0.18f), AmbiencePalette.Coral.copy(alpha = 0.15f)))
             Decorations.BLOSSOMS -> blossoms(layout, t, AmbiencePalette.Ember.copy(alpha = 0.34f), faint.copy(alpha = 0.22f))
             Decorations.FIREFLIES -> fireflies(layout, t, AmbiencePalette.Ember, faint.copy(alpha = 0.09f))
+            Decorations.CELEBRATION -> {
+                val gold = AmbiencePalette.Ember
+                fireworks(t, listOf(gold, AmbiencePalette.Linen, AmbiencePalette.Mist), strength = 0.3f)
+                skyline(layout, t, faint.copy(alpha = 0.055f), gold.copy(alpha = 0.3f))
+                confetti(layout, t, listOf(gold.copy(alpha = 0.34f), faint.copy(alpha = 0.2f), AmbiencePalette.Mist.copy(alpha = 0.24f)), count = 30)
+            }
+            Decorations.FIRST_LIGHT -> {
+                // The startup screen (no snow) has the logo's sun already.
+                firstLight(t, AmbiencePalette.Ember, AmbiencePalette.Pine, faint, withSun = snow)
+                // The last of the night before, still coming down.
+                confetti(layout, t * 0.6f, listOf(AmbiencePalette.Ember.copy(alpha = 0.22f), faint.copy(alpha = 0.15f)), count = 7)
+            }
+            Decorations.HEARTS -> hearts(layout, t, AmbiencePalette.Ember.copy(alpha = 0.2f), faint.copy(alpha = 0.18f))
+            Decorations.CLOVER -> clover(t, AmbiencePalette.Ember.copy(alpha = 0.17f), AmbiencePalette.Ember.copy(alpha = 0.45f))
+            Decorations.EGGS -> {
+                eggs(listOf(AmbiencePalette.Ember, AmbiencePalette.Sage, AmbiencePalette.Coral).map { lerp(AmbiencePalette.Pine, it, 0.34f) }, faint.copy(alpha = 0.22f))
+                grass(t, AmbiencePalette.Sage.copy(alpha = 0.13f))
+                butterflies(layout, t, listOf(AmbiencePalette.Ember.copy(alpha = 0.24f), faint.copy(alpha = 0.16f)))
+            }
+            Decorations.PLANET -> planet(t, AmbiencePalette.Ember, AmbiencePalette.Sage.copy(alpha = 0.13f), faint.copy(alpha = 0.08f), AmbiencePalette.Pine)
+            Decorations.POPPIES -> poppies(t, AmbiencePalette.Ember.copy(alpha = 0.3f), AmbiencePalette.Sage.copy(alpha = 0.16f), AmbiencePalette.Pine.copy(alpha = 0.7f))
+            Decorations.NEW_STAR -> newStar(t, AmbiencePalette.Ember, AmbiencePalette.Pine, faint)
+            Decorations.STRIPES -> stripes(t, AmbiencePalette.Ember.copy(alpha = 0.13f), faint.copy(alpha = 0.06f))
             Decorations.NONE -> Unit
         }
     }
 }
 
 /** Fixed random placements, so the shapes don't jump around between frames. */
-private class Layout(r: Random) {
+internal class Layout(r: Random) {
     val stars = List(14) { floatArrayOf(r.nextFloat(), r.nextFloat() * 0.45f, 5f + r.nextFloat() * 6f, r.nextFloat() * 6.3f) }
     val flakes = List(12) { floatArrayOf(r.nextFloat(), r.nextFloat(), 9f + r.nextFloat() * 9f, 0.012f + r.nextFloat() * 0.01f) }
     val leaves = List(14) { floatArrayOf(r.nextFloat(), r.nextFloat(), 14f + r.nextFloat() * 12f, 0.01f + r.nextFloat() * 0.01f) }
     val flies = List(16) { floatArrayOf(r.nextFloat(), r.nextFloat(), r.nextFloat() * 6.3f, 0.08f + r.nextFloat() * 0.12f) }
     val bats = List(5) { floatArrayOf(r.nextFloat(), 0.1f + r.nextFloat() * 0.45f, 38f + r.nextFloat() * 22f, 0.006f + r.nextFloat() * 0.006f) }
+
+    // New lists go last, so the older themes keep the placements they were tuned with.
+    val confetti = List(30) { floatArrayOf(r.nextFloat(), r.nextFloat(), 8f + r.nextFloat() * 6f, 0.018f + r.nextFloat() * 0.018f) }
+    /** Height (of the tallest), width (of its slot), and a seed for its lit windows. */
+    val towers = List(17) { floatArrayOf(0.3f + r.nextFloat() * 0.7f, 0.62f + r.nextFloat() * 0.34f, r.nextFloat()) }
 }
 
 private fun DrawScope.stars(layout: Layout, t: Float, color: Color) {
@@ -89,7 +122,7 @@ private fun DrawScope.stars(layout: Layout, t: Float, color: Color) {
 }
 
 /** A five-pointed star. */
-private fun star(c: Offset, r: Float): Path = Path().apply {
+internal fun star(c: Offset, r: Float): Path = Path().apply {
     for (i in 0 until 10) {
         val radius = if (i % 2 == 0) r else r * 0.45f
         val a = -PI / 2 + i * PI / 5
@@ -243,8 +276,8 @@ private fun DrawScope.dawn(t: Float, accent: Color) {
     )
 }
 
-/** Independence Day: a few slow, faint fireworks blooming and fading in the upper sky. */
-private fun DrawScope.fireworks(t: Float, colors: List<Color>) {
+/** Independence Day and New Year's Eve: a few slow, faint fireworks blooming and fading in the upper sky. */
+private fun DrawScope.fireworks(t: Float, colors: List<Color>, strength: Float = 0.18f) {
     val bursts = listOf(
         floatArrayOf(0.16f, 0.22f, 0f),
         floatArrayOf(0.82f, 0.18f, 2.3f),
@@ -256,7 +289,7 @@ private fun DrawScope.fireworks(t: Float, colors: List<Color>) {
         if (life > 0.75f) return@forEachIndexed // a pause between bursts
         val k = life / 0.75f
         val radius = (60 + 40 * (i % 2)) * density * (0.3f + 0.7f * k)
-        val color = colors[i % colors.size].copy(alpha = 0.18f * (1f - k))
+        val color = colors[i % colors.size].copy(alpha = strength * (1f - k))
         val c = Offset(fx * size.width, fy * size.height)
         for (ray in 0 until 12) {
             val a = ray * PI / 6 + i
@@ -363,22 +396,7 @@ private fun DrawScope.blossoms(layout: Layout, t: Float, petal: Color, white: Co
 
 /** Summer: tall grass along the bottom, and fireflies wandering and glowing above it. */
 private fun DrawScope.fireflies(layout: Layout, t: Float, glow: Color, grass: Color) {
-    val blades = 70
-    for (i in 0 until blades) {
-        val f = (i + 0.5f) / blades
-        val x = f * size.width
-        val h = (40 + 50 * ((sin(i * 12.9898f) * 43758.547f) % 1f).let { if (it < 0) -it else it }) * density
-        val sway = sin(t * 0.5f + i * 0.7f) * 6 * density
-        drawPath(
-            Path().apply {
-                moveTo(x - 3 * density, size.height)
-                quadraticTo(x, size.height - h * 0.5f, x + sway, size.height - h)
-                quadraticTo(x + 1 * density, size.height - h * 0.5f, x + 3 * density, size.height)
-                close()
-            },
-            grass,
-        )
-    }
+    grass(t, grass)
     layout.flies.forEachIndexed { i, (x0, y0, phase, speed) ->
         val x = (x0 + sin(t * speed + phase) * 0.04f) * size.width
         val y = (0.45f + y0 * 0.45f + cos(t * speed * 1.3f + phase) * 0.03f) * size.height
