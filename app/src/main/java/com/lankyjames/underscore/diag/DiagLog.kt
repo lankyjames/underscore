@@ -36,8 +36,7 @@ object DiagLog {
     }
 
     @Volatile private var dir: File? = null
-    private var written = 0L // only touched on the executor
-    private var header = ""
+    private var header = "" // only touched on the executor
 
     /** Call once from Application.onCreate: writes the header and the process-start line. */
     fun init(context: Context) {
@@ -45,7 +44,6 @@ object DiagLog {
         dir = files
         val bootAgeS = SystemClock.elapsedRealtime() / 1000
         executor.execute {
-            written = File(files, FILE_NAME).takeIf { it.exists() }?.length() ?: 0L
             header =
                 "==== Underscore ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})" +
                     "${if (BuildConfig.DEBUG) " debug" else ""}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
@@ -90,15 +88,13 @@ object DiagLog {
         runCatching {
             val current = File(files, FILE_NAME)
             val bytes = line.toByteArray()
-            if (written + bytes.size > MAX_FILE_BYTES) {
+            if (current.length() + bytes.size > MAX_FILE_BYTES) { // the real size; 0 if there is no file
                 val old = File(files, OLD_FILE_NAME)
                 old.delete()
-                current.renameTo(old)
-                written = 0
+                if (!current.renameTo(old)) current.delete() // never past the cap
                 if (line != header) append(header, files) // each file starts with the header
             }
             current.appendBytes(bytes + '\n'.code.toByte())
-            written += bytes.size + 1
         }
     }
 }

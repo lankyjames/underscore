@@ -22,6 +22,10 @@ class UiPrefs(context: Context) {
     var idleMinutes by mutableIntStateOf(prefs.getInt(KEY_IDLE_MINUTES, DEFAULT_IDLE_MINUTES))
         private set
 
+    /** While a scene plays, the dashboard fades back to it [RETURN_TO_VIDEO_MS] after the last button press. */
+    var returnToVideo by mutableStateOf(prefs.getBoolean(KEY_RETURN_TO_VIDEO, true))
+        private set
+
     /** The chosen theme's id (see Themes.all). */
     var themeId by mutableStateOf(prefs.getString(KEY_THEME, null) ?: Themes.Midnight.id)
         private set
@@ -76,7 +80,14 @@ class UiPrefs(context: Context) {
         prefs.edit { putInt(KEY_IDLE_MINUTES, idleMinutes) }
     }
 
+    fun toggleReturnToVideo() {
+        returnToVideo = !returnToVideo
+        prefs.edit { putBoolean(KEY_RETURN_TO_VIDEO, returnToVideo) }
+    }
+
     companion object {
+        private const val KEY_RETURN_TO_VIDEO = "return_to_video"
+        const val RETURN_TO_VIDEO_MS = 5_000L
         private const val KEY_IDLE_MINUTES = "idle_minutes"
         private const val KEY_THEME = "theme"
         private const val KEY_THEME_PICKED = "theme_picked_at"

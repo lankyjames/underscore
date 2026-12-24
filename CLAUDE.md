@@ -47,7 +47,7 @@ The screen the app opens to every time. Horizontal rows on the Pine background, 
 - **Recent ambience row:** from local play history (on-device only, never uploaded).
 - **Spotify row:** "Recently on Spotify": playlists and albums seen playing on the Shield (Level 1.5), OK plays one.
 - **Stats strip:** ambience hours this week, most-used scene, a time-of-day suggestion (e.g. evening → fireplace, based on history), and whether the Plex server is reachable.
-- **Idle mode:** after a few minutes without input, the dashboard fades away to the playing video with a small now-playing caption (scene and Spotify track). Any key brings the dashboard back. If nothing is playing, the dashboard dims instead.
+- **Idle mode:** after 5 seconds without input while a scene plays (Settings can turn this off; then after a few minutes), the dashboard fades away to the playing video with a small now-playing caption (scene and Spotify track). Any key brings the dashboard back. If nothing is playing, the dashboard dims instead.
 - **Sleep timer:** 15/30/60/90 minutes or "end of track". When it ends, it fades our ambience volume to silence over about a minute, then pauses Spotify (through Level 1's media controller) and stops the video. Reachable from the header and the playback overlay.
 
 ### Spotify integration levels

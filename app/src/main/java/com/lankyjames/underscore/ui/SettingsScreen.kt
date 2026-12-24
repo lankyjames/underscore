@@ -78,6 +78,8 @@ fun SettingsScreen(
     onToggleAutoResume: () -> Unit,
     idleMinutes: Int,
     onNextIdle: () -> Unit,
+    returnToVideo: Boolean,
+    onToggleReturnToVideo: () -> Unit,
     themeName: String,
     seasonalThemes: Boolean,
     onOpenThemes: () -> Unit,
@@ -207,14 +209,33 @@ fun SettingsScreen(
             SectionTitle("Dashboard")
             ListItem(
                 selected = false,
+                onClick = onToggleReturnToVideo,
+                headlineContent = { Text("Fade back to the video") },
+                supportingContent = {
+                    Text(
+                        if (returnToVideo) {
+                            "On. While a scene is playing, the dashboard fades back to it after 5 seconds without a button press. Any button brings the dashboard back."
+                        } else {
+                            "Off. The dashboard stays over the playing scene until idle mode, below."
+                        },
+                    )
+                },
+                trailingContent = { Switch(checked = returnToVideo, onCheckedChange = null) },
+            )
+            ListItem(
+                selected = false,
                 onClick = onNextIdle,
                 headlineContent = { Text("Idle mode") },
                 supportingContent = {
                     Text(
                         if (idleMinutes == 0) {
-                            "Off. The dashboard stays up until you leave it."
+                            if (returnToVideo) "Off. With nothing playing, the dashboard stays up until you leave it." else "Off. The dashboard stays up until you leave it."
                         } else {
-                            "After $idleMinutes min without a button press, the dashboard fades away to the playing scene (or dims if nothing is playing). Any button brings it back."
+                            if (returnToVideo) {
+                                "After $idleMinutes min without a button press, the dashboard dims if nothing is playing. Any button brings it back."
+                            } else {
+                                "After $idleMinutes min without a button press, the dashboard fades away to the playing scene (or dims if nothing is playing). Any button brings it back."
+                            }
                         },
                     )
                 },

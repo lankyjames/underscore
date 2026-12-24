@@ -29,7 +29,7 @@ Underscore plays your videos **without ever asking for audio focus**, so the fir
 - **Scenes.** Save a video with its volume (and the Spotify playlist you had on) and bring it back in one press.
 - **Spotify, gently.** Track, artist, and album art on the dashboard and in a corner caption, with play/pause/skip. No Spotify account linking.
 - **Sleep timer.** 15–90 minutes or "end of this track": the ambience fades out over a minute, Spotify pauses, the video stops, and the TV can sleep.
-- **Idle mode.** Leave the remote alone and the dashboard fades away to the scene with a small caption.
+- **Back to the video.** Leave the remote alone for 5 seconds and the dashboard fades back to the playing scene, with a small caption if you like. Any button brings it back; Settings can turn this off.
 - **Themes.** Four palettes, spring and summer, and sixteen holiday themes with slow, quiet scenes about each day, optionally switched on by season and around each holiday.
 - **Private by design.** No analytics, no ads, no account of its own. Play history stays on the device.
 
@@ -259,7 +259,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 **Scenes** remember a video, its ambience volume, and the Spotify playlist that was playing when you saved it. Playing a scene resumes that playlist if Spotify has it loaded. (Spotify doesn't let other apps switch playlists, so if a different one is loaded, a note tells you which to start.)
 
-**Settings** (top right of the dashboard): Plex server and library · weather town · Spotify access and the corner caption · theme and automatic season and holiday themes · idle mode delay (1–30 minutes, or off) · whether coming back to the app resumes the scene by itself (off by default) · sign out.
+**Settings** (top right of the dashboard): Plex server and library · weather town · Spotify access and the corner caption · theme and automatic season and holiday themes · fading back to the video after 5 seconds (on by default) · idle mode delay (1–30 minutes, or off) · whether coming back to the app resumes the scene by itself (off by default) · sign out.
 
 ## Privacy
 

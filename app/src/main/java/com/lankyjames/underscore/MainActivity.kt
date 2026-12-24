@@ -31,7 +31,9 @@ import android.os.SystemClock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.lankyjames.underscore.diag.DiagLog
+import com.lankyjames.underscore.data.UiPrefs
 import com.lankyjames.underscore.ui.IdleCaption
+import androidx.compose.ui.platform.LocalWindowInfo
 import com.lankyjames.underscore.ui.SleepTimerDialog
 import com.lankyjames.underscore.ui.StartupScreen
 import com.lankyjames.underscore.ui.Demo
@@ -88,8 +90,9 @@ import com.lankyjames.underscore.ui.UiState
  * it; other screens are opaque Pine (the scene's sound carries on). Back from full screen
  * returns to whichever screen started playback; Back on the dashboard leaves the app.
  *
- * Idle mode: after the chosen minutes without a button press on the dashboard, it fades away
- * to the playing scene with a small caption, or dims if nothing is playing; any button wakes it.
+ * Idle mode: without a button press on the dashboard for 5 seconds while a scene plays (can be
+ * switched off), or for the chosen minutes, it fades away to the playing scene with a small
+ * caption, or dims if nothing is playing; any button wakes it.
  */
 @OptIn(UnstableApi::class)
 class MainActivity : ComponentActivity() {
@@ -165,8 +168,14 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // Idle mode: only on the dashboard (not full screen, not other screens).
-                val idleMs = uiPrefs.idleMinutes * 60_000L
-                val canIdle = state is UiState.Home && !watching && idleMs > 0
+                // With a scene playing it goes back to the video after a few seconds (Settings), but
+                // not under an open dialog: those take the remote, so presses there don't count here.
+                val onDashboard = state is UiState.Home && !watching && startupStatus == null
+                val windowFocused = LocalWindowInfo.current.isWindowFocused
+                LaunchedEffect(onDashboard, windowFocused, keepOn) { noteInput() } // each starts the wait afresh
+                val quickReturn = uiPrefs.returnToVideo && keepOn && windowFocused
+                val idleMs = if (quickReturn) UiPrefs.RETURN_TO_VIDEO_MS else uiPrefs.idleMinutes * 60_000L
+                val canIdle = onDashboard && idleMs > 0
                 LaunchedEffect(lastInputAt, canIdle, idleMs) {
                     if (!canIdle) {
                         idle = false
@@ -208,7 +217,11 @@ class MainActivity : ComponentActivity() {
                             sleepFading = sleepTimer.fading,
                             onSleepTimer = { sleepDialog = true },
                             sleepDialogOpen = sleepDialog,
-                            idleMinutes = uiPrefs.idleMinutes,
+                            fadesAfter = when {
+                                uiPrefs.returnToVideo -> "${UiPrefs.RETURN_TO_VIDEO_MS / 1000} seconds"
+                                uiPrefs.idleMinutes > 0 -> "${uiPrefs.idleMinutes} min"
+                                else -> null
+                            },
                         )
                     } else {
                         // Startup: the paced startup screen, cross-fading into the first real screen.
@@ -235,9 +248,10 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // Idle over a scene: just the video and a small now-playing caption.
+                    // Idle over a scene: just the video and a small now-playing caption. The quick return
+                    // is an everyday thing, so there it follows the caption switch.
                     AnimatedVisibility(
-                        visible = idleOverScene,
+                        visible = idleOverScene && (playback.spotifyCaption || !uiPrefs.returnToVideo),
                         enter = fadeIn(tween(1_500)),
                         exit = fadeOut(tween(300)),
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 40.dp),
@@ -377,6 +391,8 @@ class MainActivity : ComponentActivity() {
                     onToggleAutoResume = playback::toggleAutoResume,
                     idleMinutes = uiPrefs.idleMinutes,
                     onNextIdle = uiPrefs::nextIdleMinutes,
+                    returnToVideo = uiPrefs.returnToVideo,
+                    onToggleReturnToVideo = uiPrefs::toggleReturnToVideo,
                     themeName = Themes.active.name,
                     seasonalThemes = uiPrefs.seasonalThemes,
                     onOpenThemes = { themeDialog = true },

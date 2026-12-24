@@ -32,7 +32,7 @@ import androidx.tv.material3.Text
  * line on the dashboard gestures. Static text; Back or Close dismisses it.
  */
 @Composable
-fun ControlsHelp(idleMinutes: Int, onReportProblem: () -> Unit, onDismiss: () -> Unit) {
+fun ControlsHelp(fadesAfter: String?, onReportProblem: () -> Unit, onDismiss: () -> Unit) {
     val close = remember { FocusRequester() }
     var marked by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -68,7 +68,7 @@ fun ControlsHelp(idleMinutes: Int, onReportProblem: () -> Unit, onDismiss: () ->
         Spacer(Modifier.height(18.dp))
         Text(
             "On the dashboard: hold OK on a video to save it as a scene, or on a scene to rename or delete it." +
-                if (idleMinutes > 0) " After $idleMinutes min without a button press it fades to the scene (Settings → Idle mode)." else "",
+                if (fadesAfter != null) " After $fadesAfter without a button press it fades back to the playing scene (Settings → Dashboard)." else "",
             style = MaterialTheme.typography.bodyMedium,
             color = AmbienceTokens.TextSecondary,
         )

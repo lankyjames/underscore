@@ -35,7 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -161,6 +163,15 @@ private const val PAUSED_CAPTION_MS = 10_000L
 private const val DRIFT_MS = 3 * 60_000L
 private val DriftSteps = listOf(0 to 0, 10 to -4, 4 to -10, 14 to -2, 6 to -6)
 
+/** Keeps the captions readable over bright video, since their panel is see-through. */
+private val CaptionShadow = Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1f), blurRadius = 6f)
+
+/** The small see-through panel behind both captions, so the video shows through. */
+private fun Modifier.captionPanel(start: Dp = 7.dp): Modifier = this
+    .alpha(0.9f)
+    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+    .padding(start = start, top = 7.dp, bottom = 7.dp, end = 14.dp)
+
 /**
  * The bottom-left caption over full-screen video: art, title, artist. Track changes
  * cross-fade. A paused track shows "Paused", then fades out after a few seconds and comes
@@ -196,17 +207,15 @@ fun SpotifyCaption(nowPlaying: NowPlaying?, modifier: Modifier = Modifier) {
             label = "track",
         ) { t ->
             Row(
-                Modifier
-                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                    .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 22.dp),
+                Modifier.captionPanel(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(t, size = 60.dp)
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.widthIn(max = 340.dp)) {
-                    Text(t.title.orEmpty(), style = MaterialTheme.typography.titleMedium, color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Artwork(t, size = 38.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.widthIn(max = 240.dp)) {
+                    Text(t.title.orEmpty(), style = MaterialTheme.typography.labelLarge.copy(shadow = CaptionShadow), color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     t.artist?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = AmbiencePalette.Linen.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(it, style = MaterialTheme.typography.bodySmall.copy(shadow = CaptionShadow), color = AmbiencePalette.Linen.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     // Read from the live state, not the cross-fade's snapshot: play/pause isn't a track change.
                     if (track?.isPlaying == false) {
@@ -244,28 +253,27 @@ fun IdleCaption(sceneTitle: String, nowPlaying: NowPlaying?, modifier: Modifier 
     Row(
         modifier
             .offset { IntOffset(dx.roundToPx(), dy.roundToPx()) }
-            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-            .padding(start = if (track != null) 10.dp else 22.dp, top = 10.dp, bottom = 10.dp, end = 22.dp),
+            .captionPanel(start = if (track != null) 7.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (track != null) {
-            Artwork(track, size = 60.dp)
-            Spacer(Modifier.width(16.dp))
+            Artwork(track, size = 38.dp)
+            Spacer(Modifier.width(10.dp))
         }
-        Column(Modifier.widthIn(max = 420.dp)) {
-            Text(sceneTitle, style = MaterialTheme.typography.titleMedium, color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.widthIn(max = 300.dp)) {
+            Text(sceneTitle, style = MaterialTheme.typography.labelLarge.copy(shadow = CaptionShadow), color = AmbiencePalette.Linen, maxLines = 1, overflow = TextOverflow.Ellipsis)
             sleepLabel?.let {
                 Text("Sleep timer: $it", style = MaterialTheme.typography.labelMedium, color = AmbienceTokens.StatusText)
             }
             if (track != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(PlayerIcons.MusicNote, contentDescription = null, tint = AmbiencePalette.Linen.copy(alpha = 0.72f), modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Icon(PlayerIcons.MusicNote, contentDescription = null, tint = AmbiencePalette.Linen.copy(alpha = 0.8f), modifier = Modifier.size(11.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
                         listOfNotNull(track.title, track.artist?.takeIf { it.isNotBlank() }).joinToString("  ·  ") +
                             if (track.isPlaying) "" else "  (paused)",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = AmbiencePalette.Linen.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.bodySmall.copy(shadow = CaptionShadow),
+                        color = AmbiencePalette.Linen.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

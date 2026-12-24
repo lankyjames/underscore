@@ -31,11 +31,11 @@ fun PlaybackLayer(
     sleepFading: Boolean,
     onSleepTimer: () -> Unit,
     sleepDialogOpen: Boolean,
-    idleMinutes: Int,
+    fadesAfter: String?,
 ) {
     var showHelp by remember { mutableStateOf(false) }
     if (showHelp) {
-        ControlsHelp(idleMinutes = idleMinutes, onReportProblem = { playback.reportProblem("Info panel") }, onDismiss = {
+        ControlsHelp(fadesAfter = fadesAfter, onReportProblem = { playback.reportProblem("Info panel") }, onDismiss = {
             showHelp = false
             playback.overlayVisible = true // back to the controls, not bare video
         })
